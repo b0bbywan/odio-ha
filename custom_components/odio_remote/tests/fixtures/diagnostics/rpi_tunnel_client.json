@@ -145,6 +145,7 @@
       "api_version": "v0.18.1",
       "backends": {
         "bluetooth": true,
+        "input": false,
         "mpris": true,
         "power": true,
         "pulseaudio": true,
@@ -155,7 +156,9 @@
     },
     "power_capabilities": {
       "reboot": true,
-      "power_off": true
+      "power_off": true,
+      "reboot_required": false,
+      "reboot_required_by": []
     },
     "service_mappings": {
       "user/mpd.service": "media_player.<entity_1>",

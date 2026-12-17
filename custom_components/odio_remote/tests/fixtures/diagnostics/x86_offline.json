@@ -121,6 +121,7 @@
       "api_version": "v0.19.0-beta.2",
       "backends": {
         "bluetooth": false,
+        "input": false,
         "mpris": true,
         "power": true,
         "pulseaudio": true,
@@ -131,7 +132,9 @@
     },
     "power_capabilities": {
       "reboot": true,
-      "power_off": true
+      "power_off": true,
+      "reboot_required": false,
+      "reboot_required_by": []
     },
     "service_mappings": {
       "user/firefox-kiosk@netflix.com.service": "media_player.<entity_1>"
