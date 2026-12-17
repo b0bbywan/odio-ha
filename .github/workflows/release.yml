@@ -56,10 +56,17 @@ jobs:
         zip -r "$GITHUB_WORKSPACE/odio_remote.zip" . \
           -x "tests/*" "*/__pycache__/*" "*.pyc"
 
-    - name: Create GitHub release
+    # Immutable releases only accept assets while still a draft.
+    - name: Create draft release
       uses: softprops/action-gh-release@v3
       with:
         tag_name: ${{ github.ref_name }}
+        draft: true
         prerelease: ${{ steps.tag.outputs.prerelease }}
         body: ${{ steps.notes.outputs.content }}
         files: odio_remote.zip
+
+    - name: Publish release
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: gh release edit "${{ github.ref_name }}" --repo "$GITHUB_REPOSITORY" --draft=false
