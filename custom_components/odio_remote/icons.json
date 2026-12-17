@@ -47,6 +47,15 @@
         "state": {
           "off": "mdi:bluetooth-off"
         }
+      },
+      "audio_processing_mono": {
+        "default": "mdi:speaker"
+      },
+      "audio_processing_network_sink": {
+        "default": "mdi:speaker-wireless"
+      },
+      "audio_processing_zeroconf_discover": {
+        "default": "mdi:access-point-network"
       }
     }
   }

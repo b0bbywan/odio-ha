@@ -76,7 +76,10 @@
     },
     "switch": {
       "bluetooth_power": {"name": "Bluetooth"},
-      "bluetooth_scan": {"name": "Bluetooth Scan"}
+      "bluetooth_scan": {"name": "Bluetooth Scan"},
+      "audio_processing_mono": {"name": "Mono Output"},
+      "audio_processing_network_sink": {"name": "Network Sink"},
+      "audio_processing_zeroconf_discover": {"name": "Network Output Discovery"}
     },
     "update": {
       "firmware": {"name": "Firmware"}
