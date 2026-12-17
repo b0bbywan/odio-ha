@@ -142,7 +142,8 @@
     "audio": {
       "server": null,
       "clients": [],
-      "outputs": []
+      "outputs": [],
+      "processing": []
     },
     "players": [],
     "services": [],
@@ -150,6 +151,11 @@
       "state": null,
       "devices": []
     },
+    "input": {
+      "devices": [],
+      "bindings": []
+    },
+    "power": null,
     "upgrade": null
   }
 }

@@ -19,6 +19,7 @@ from .conftest import (
     MOCK_BLUETOOTH_STATUS,
     MOCK_CLIENTS,
     MOCK_DEVICE_INFO,
+    MOCK_INPUT_STATUS,
     MOCK_PLAYERS,
     MOCK_REMOTE_CLIENTS,
     MOCK_SERVER_INFO,
@@ -171,10 +172,70 @@ class TestConfigEntryDiagnostics:
         hub = make_hub(connected=False)
         diag = await async_get_config_entry_diagnostics(MagicMock(), _make_entry(hub))
         assert diag["connected"] is False
-        assert diag["audio"] == {"server": None, "clients": [], "outputs": []}
+        assert diag["audio"] == {"server": None, "clients": [], "outputs": [], "processing": []}
         assert diag["bluetooth"] == {"state": None, "devices": []}
+        assert diag["input"] == {"devices": [], "bindings": []}
+        assert diag["power"] is None
         assert diag["upgrade"] is None
         assert diag["players"] == []
+
+
+class TestNewDomainsDiagnostics:
+    """Audio processing, remote controls and live power (pyodio 0.3.0)."""
+
+    @staticmethod
+    async def _dump(**hub_kwargs):
+        hub = make_hub(**hub_kwargs)
+        hub.power._set_capabilities(PowerCapabilities.from_dict(
+            {"reboot": True, "reboot_required": True, "reboot_required_by": ["libc6"]}
+        ))
+        return await async_get_config_entry_diagnostics(MagicMock(), _make_entry(hub))
+
+    @pytest.mark.asyncio
+    async def test_live_power_dumped(self):
+        diag = await self._dump()
+        assert diag["power"] == {
+            "reboot": True, "power_off": False,
+            "reboot_required": True, "reboot_required_by": ["libc6"],
+        }
+
+    @pytest.mark.asyncio
+    async def test_processing_dumped_with_error_scrubbed(self):
+        diag = await self._dump(audio={**MOCK_AUDIO_UNIFIED, "processing": [
+            {"name": "mono", "state": "active"},
+            {"name": "network_sink", "state": "error", "error": "cannot bind 192.168.1.42:4713"},
+        ]})
+        assert diag["audio"]["processing"] == [
+            {"name": "mono", "status": "active", "error": ""},
+            {"name": "network_sink", "status": "error", "error": "cannot bind <ip_1>:4713"},
+        ]
+
+    @pytest.mark.asyncio
+    async def test_input_driver_names_and_units_kept(self):
+        diag = await self._dump(input_status=MOCK_INPUT_STATUS)
+        assert [d["name"] for d in diag["input"]["devices"]] == ["gpio_ir_recv", "vc4-hdmi"]
+        assert diag["input"]["bindings"] == [
+            {"unit": "", **b} for b in MOCK_INPUT_STATUS["bindings"]
+        ]
+
+    @pytest.mark.asyncio
+    async def test_forced_remote_name_tokenized(self):
+        status = {"devices": [
+            {"path": "/dev/input/event4", "name": "Alice Remote", "kind": "forced", "state": "active"},
+        ]}
+        diag = await self._dump(input_status=status)
+        assert diag["input"]["devices"][0]["name"] == "<remote_1>"
+
+    @pytest.mark.asyncio
+    async def test_bluetooth_remote_shares_bt_token(self):
+        bt_name = MOCK_BLUETOOTH_STATUS["known_devices"][0]["name"]
+        status = {"devices": [
+            {"path": "/dev/input/event4", "name": bt_name, "kind": "forced", "state": "active"},
+        ]}
+        diag = await self._dump(bluetooth=MOCK_BLUETOOTH_STATUS, input_status=status)
+        remote = diag["input"]["devices"][0]["name"]
+        assert re.fullmatch(r"<bt_\d+>", remote)
+        assert remote in [d["name"] for d in diag["bluetooth"]["state"]["known_devices"]]
 
 
 class TestPseudonymizer:

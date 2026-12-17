@@ -201,7 +201,8 @@
           "is_network": false,
           "props": "**REDACTED**"
         }
-      ]
+      ],
+      "processing": []
     },
     "players": [
       {
@@ -422,6 +423,16 @@
         "known_devices": []
       },
       "devices": []
+    },
+    "input": {
+      "devices": [],
+      "bindings": []
+    },
+    "power": {
+      "reboot": true,
+      "power_off": true,
+      "reboot_required": false,
+      "reboot_required_by": []
     },
     "upgrade": {
       "current": "2026.10.0b3",

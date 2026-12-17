@@ -247,7 +247,8 @@
           "is_network": false,
           "props": "**REDACTED**"
         }
-      ]
+      ],
+      "processing": []
     },
     "players": [
       {
@@ -367,6 +368,16 @@
     "bluetooth": {
       "state": null,
       "devices": []
+    },
+    "input": {
+      "devices": [],
+      "bindings": []
+    },
+    "power": {
+      "reboot": true,
+      "power_off": true,
+      "reboot_required": false,
+      "reboot_required_by": []
     },
     "upgrade": null
   }
