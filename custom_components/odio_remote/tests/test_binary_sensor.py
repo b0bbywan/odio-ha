@@ -8,6 +8,7 @@ from custom_components.odio_remote import OdioRemoteRuntimeData
 from custom_components.odio_remote.binary_sensor import (
     ConnectionStatusSensor,
     OdioBluetoothPairingActiveSensor,
+    OdioRebootRequiredSensor,
     async_setup_entry,
 )
 
@@ -23,7 +24,7 @@ from .conftest import (
 ENTRY_ID = "test_entry_id"
 
 
-def _make_entry(hub, *, bluetooth=True):
+def _make_entry(hub, *, bluetooth=True, power=True):
     entry = MagicMock()
     entry.entry_id = ENTRY_ID
     entry.data = {}
@@ -31,7 +32,10 @@ def _make_entry(hub, *, bluetooth=True):
         hub=hub,
         device_info=MOCK_DEVICE_INFO,
         server_info=ServerInfo.from_dict(
-            {**MOCK_SERVER_INFO, "backends": {**MOCK_SERVER_INFO["backends"], "bluetooth": bluetooth}}
+            {
+                **MOCK_SERVER_INFO,
+                "backends": {**MOCK_SERVER_INFO["backends"], "bluetooth": bluetooth, "power": power},
+            }
         ),
         service_mappings={},
         power_capabilities=PowerCapabilities(power_off=True, reboot=True),
@@ -169,7 +173,76 @@ class TestBinarySensorSetupEntry:
         assert not any(isinstance(e, OdioBluetoothPairingActiveSensor) for e in added)
 
     async def test_two_sensors_with_bt_backend(self):
-        entry = _make_entry(make_hub(bluetooth=MOCK_BLUETOOTH_STATUS))
+        entry = _make_entry(make_hub(bluetooth=MOCK_BLUETOOTH_STATUS), power=False)
         added = []
         await async_setup_entry(MagicMock(), entry, lambda entities: added.extend(entities))
         assert len(added) == 2
+
+    async def test_reboot_required_sensor_created_with_power_backend(self):
+        entry = _make_entry(make_hub(), bluetooth=False)
+        added = []
+        await async_setup_entry(MagicMock(), entry, lambda entities: added.extend(entities))
+        assert any(isinstance(e, OdioRebootRequiredSensor) for e in added)
+
+    async def test_no_reboot_required_sensor_without_power_backend(self):
+        entry = _make_entry(make_hub(), bluetooth=False, power=False)
+        added = []
+        await async_setup_entry(MagicMock(), entry, lambda entities: added.extend(entities))
+        assert not any(isinstance(e, OdioRebootRequiredSensor) for e in added)
+
+
+# ---------------------------------------------------------------------------
+# OdioRebootRequiredSensor
+# ---------------------------------------------------------------------------
+
+def _make_reboot_sensor(caps=None, connected=True):
+    hub = make_hub(connected=connected)
+    if caps is not None:
+        hub.power._set_capabilities(PowerCapabilities.from_dict(caps))
+    return OdioRebootRequiredSensor(hub, ENTRY_ID, MOCK_DEVICE_INFO), hub
+
+
+class TestOdioRebootRequiredSensor:
+
+    def test_unique_id(self):
+        assert _make_reboot_sensor()[0].unique_id == f"{ENTRY_ID}_reboot_required"
+
+    def test_translation_key(self):
+        assert _make_reboot_sensor()[0].translation_key == "reboot_required"
+
+    def test_entity_category_is_diagnostic(self):
+        assert _make_reboot_sensor()[0].entity_category == EntityCategory.DIAGNOSTIC
+
+    def test_unavailable_before_power_sync(self):
+        assert _make_reboot_sensor(None)[0].available is False
+
+    def test_unavailable_when_disconnected(self):
+        assert _make_reboot_sensor({"reboot": True}, connected=False)[0].available is False
+
+    def test_off_when_no_reboot_pending(self):
+        sensor, _ = _make_reboot_sensor({"reboot": True, "power_off": True})
+        assert sensor.available is True
+        assert sensor.is_on is False
+        assert sensor.extra_state_attributes == {"reboot_required_by": []}
+
+    def test_on_with_packages(self):
+        sensor, _ = _make_reboot_sensor(
+            {"reboot": True, "reboot_required": True, "reboot_required_by": ["linux-image-rpi-v8", "libc6"]}
+        )
+        assert sensor.is_on is True
+        assert sensor.extra_state_attributes == {
+            "reboot_required_by": ["linux-image-rpi-v8", "libc6"]
+        }
+
+    async def test_power_event_writes_state(self):
+        sensor, hub = _make_reboot_sensor({"reboot": True})
+        sensor.hass = MagicMock()
+        sensor.async_on_remove = MagicMock()
+        sensor.async_write_ha_state = MagicMock()
+        await sensor.async_added_to_hass()
+
+        push_event(hub, "power.updated", {"reboot": True, "reboot_required": True, "reboot_required_by": ["libc6"]})
+
+        sensor.async_write_ha_state.assert_called()
+        assert sensor.is_on is True
+        assert sensor.extra_state_attributes == {"reboot_required_by": ["libc6"]}

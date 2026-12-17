@@ -75,11 +75,7 @@ rules:
   exception-translations: done
   icon-translations: done
   reconfiguration-flow: done
-  repair-issues:
-    status: exempt
-    comment: |
-      go-odio-api is backward compatible since the SSE API: older servers
-      simply lack newer features, with no error state for the user to repair.
+  repair-issues: done
   stale-devices:
     status: exempt
     comment: One device per config entry; dynamic items are entities, not devices.

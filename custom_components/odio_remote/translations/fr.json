@@ -54,7 +54,8 @@
   "entity": {
     "binary_sensor": {
       "connection_status": {"name": "Connexion"},
-      "bluetooth_pairing_active": {"name": "Pairing Bluetooth"}
+      "bluetooth_pairing_active": {"name": "Pairing Bluetooth"},
+      "reboot_required": {"name": "Redémarrage requis"}
     },
     "button": {
       "power_off": {"name": "Éteindre"},
@@ -129,6 +130,23 @@
       "no_api_url": "URL de l'API non configurée",
       "no_mappable_entities": "Aucun service ou client disponible à associer",
       "not_loaded": "L'intégration n'est pas chargée"
+    }
+  },
+  "issues": {
+    "reboot_required": {
+      "title": "{name} doit redémarrer",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Redémarrer {name}",
+            "description": "Des mises à jour installées sur {name} ne prendront effet qu'après un redémarrage (demandé par : {packages}). Validez pour le redémarrer maintenant : la lecture s'arrête et l'API Odio reste injoignable jusqu'à son retour."
+          }
+        },
+        "abort": {
+          "not_loaded": "L'intégration Odio Remote n'est pas chargée",
+          "cannot_connect": "Impossible de joindre l'API Odio pour redémarrer l'appareil"
+        }
+      }
     }
   },
   "exceptions": {
