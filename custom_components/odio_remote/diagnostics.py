@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 from homeassistant.components.diagnostics import REDACTED
 from homeassistant.core import HomeAssistant
-from pyodio import ServiceScope, UpgradeStatus
+from pyodio import InputDeviceKind, ServiceScope, UpgradeStatus
 
 from . import OdioConfigEntry
 from .const import CONF_API_URL, CONF_SERVICE_MAPPINGS
@@ -84,7 +84,8 @@ class _Pseudonymizer:
     def add_whole(self, kind: str, value: str | None) -> None:
         """Tokenize strings equal to value only: generic names ("TV") stay safe."""
         if value:
-            self._whole[value.lower()] = kind
+            # First kind wins: a remote paired over Bluetooth keeps its <bt_n>.
+            self._whole.setdefault(value.lower(), kind)
 
     def _host_token(self, value: str) -> str:
         return self.token(_ip_kind(value) or "host", value)
@@ -225,6 +226,8 @@ async def async_get_config_entry_diagnostics(
     hub = runtime.hub
     audio = hub.audio
     bluetooth = hub.bluetooth
+    remotes = hub.input
+    power = hub.power.capabilities
     upgrade = hub.upgrade.status
 
     pseudo = _Pseudonymizer()
@@ -246,6 +249,7 @@ async def async_get_config_entry_diagnostics(
             "server": asdict(audio.server) if audio.server else None,
             "clients": [asdict(c.state) for c in audio.clients.values()],
             "outputs": [asdict(o.state) for o in audio.outputs.values()],
+            "processing": [asdict(f.state) for f in audio.processing.values()],
         },
         "players": [
             {
@@ -260,11 +264,19 @@ async def async_get_config_entry_diagnostics(
             "state": asdict(bluetooth.state) if bluetooth.state else None,
             "devices": [asdict(d.state) for d in bluetooth.devices.values()],
         },
+        "input": {
+            "devices": [asdict(d.state) for d in remotes.devices.values()],
+            "bindings": [asdict(b) for b in remotes.bindings],
+        },
+        "power": asdict(power) if power else None,
         "upgrade": asdict(upgrade) if upgrade else None,
     }
 
     for unit in _unit_names(entry, upgrade):
         pseudo.keep(unit)
+    for binding in remotes.bindings:
+        if binding.unit:
+            pseudo.keep(binding.unit)
     api_host = urlparse(entry.data.get(CONF_API_URL, "")).hostname
     if api_host:
         pseudo.add_known(_ip_kind(api_host) or "host", api_host)
@@ -276,6 +288,11 @@ async def async_get_config_entry_diagnostics(
         pseudo.add_known("mac", device.address)
         # Often owner-named; also the announced name of AirPlay sinks.
         pseudo.add_whole("bt", device.name)
+    for remote in remotes.devices.values():
+        # Forced devices are named in the config, often after their owner's
+        # Bluetooth/USB remote; IR, CEC and GPIO ones carry driver names.
+        if remote.kind == InputDeviceKind.FORCED:
+            pseudo.add_whole("remote", remote.name)
     result: dict[str, Any] = pseudo.pseudonymize(data)
     # AirPlay sink descriptions are free-form announced names.
     for output in result["audio"]["outputs"]:

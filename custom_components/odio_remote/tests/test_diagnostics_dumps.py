@@ -24,7 +24,7 @@ from .conftest import MOCK_DEVICE_INFO, make_hub
 
 FIXTURES = Path(__file__).parent / "fixtures" / "diagnostics"
 DUMPS = sorted(p.stem for p in FIXTURES.glob("*.json"))
-_TOKEN = re.compile(r"<(?:host|ip|ipv6|mac|user|airplay|bt|entity)_\d+>")
+_TOKEN = re.compile(r"<(?:host|ip|ipv6|mac|user|airplay|bt|remote|entity)_\d+>")
 _REDACTED = "**REDACTED**"
 
 
@@ -59,7 +59,7 @@ async def _replay(name: str, **values: str) -> dict[str, Any]:
         services=raw["services"],
         audio=(
             {"kind": audio["server"]["kind"], "clients": audio["clients"],
-             "outputs": audio["outputs"]}
+             "outputs": audio["outputs"], "processing": audio["processing"]}
             if audio["server"] else None
         ),
         audio_server=audio["server"],
@@ -69,8 +69,11 @@ async def _replay(name: str, **values: str) -> dict[str, Any]:
             for p in raw["players"]
         ],
         upgrade=raw["upgrade"],
+        input_status=raw["input"],
         connected=raw["connected"],
     )
+    if raw["power"]:
+        hub.power._set_capabilities(PowerCapabilities.from_dict(raw["power"]))
     for p in raw["players"]:
         if p["tracklist"]:
             hub.players[p["bus_name"]].tracklist = TracklistState.from_dict(p["tracklist"])
