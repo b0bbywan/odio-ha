@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**odio-ha** is a Home Assistant custom integration that provides a full multimedia remote for the [go-odio-api](https://github.com/b0bbywan/go-odio-api) REST API, built on top of the [pyodio](https://github.com/b0bbywan/pyodio) library. It creates `media_player` entities for a main receiver, individual audio services (MPD, Snapcast, Shairport-Sync, Spotifyd, upmpdcli), remote audio clients, and MPRIS media players. Audio, service, MPRIS, Bluetooth, power, and upgrade backends are all **optional** — driven by `ServerInfo.backends`.
+**odio-ha** is a Home Assistant custom integration that provides a full multimedia remote for the [go-odio-api](https://github.com/b0bbywan/go-odio-api) REST API, built on top of the [pyodio](https://github.com/b0bbywan/pyodio) library. It creates `media_player` entities for a main receiver, individual audio services (MPD, Snapcast, Shairport-Sync, Spotifyd, upmpdcli), remote audio clients, and MPRIS media players, plus switches, sensors, buttons, `event` entities for remote controls and an `update` entity. Audio, service, MPRIS, Bluetooth, input, power, and upgrade backends are all **optional** — driven by `ServerInfo.backends`.
 
 ## Commands
 
@@ -30,7 +30,7 @@ mypy custom_components/odio_remote/
 
 ### Core Pattern: pyodio OdioHub (push, no coordinators)
 
-All API communication and SSE state tracking is delegated to **pyodio's `OdioHub`** — a stateful client that snapshots the server on connect, then keeps live entity objects (`Player`, `AudioClient`, `AudioOutput`, `Service`, `BluetoothDevice`, upgrade status) in sync via the SSE stream, with automatic reconnection (backoff 1 s → 5 min) and a **full resync on every (re)connect**. There are no `DataUpdateCoordinator`s: HA entities read hub objects directly and subscribe to `namespace.on_change(cb)` callbacks (`cb(change, obj)`, returns an unsubscribe callable).
+All API communication and SSE state tracking is delegated to **pyodio's `OdioHub`** — a stateful client that snapshots the server on connect, then keeps live entity objects (`Player`, `AudioClient`, `AudioOutput`, `ProcessingFeature`, `Service`, `BluetoothDevice`, `InputDevice`, power capabilities, upgrade status) in sync via the SSE stream, with automatic reconnection (backoff 1 s → 5 min) and a **full resync on every (re)connect**. A backend turned off server-side has its hub domain emptied at that resync (its objects fire `removed`). There are no `DataUpdateCoordinator`s: HA entities read hub objects directly and subscribe to `namespace.on_change(cb)` callbacks (`cb(change, obj)`, returns an unsubscribe callable).
 
 `async_setup_entry` (`__init__.py`):
 1. `hub = OdioHub(api_url, async_get_clientsession(hass), keepalive=...)`, then `await hub.connect()`.
@@ -42,6 +42,8 @@ All API communication and SSE state tracking is delegated to **pyodio's `OdioHub
 
 `device_info.sw_version` tracks the upgrade detector's `current` version live via `hub.upgrade.on_change`.
 
+With the power backend, `repairs.async_register_reboot_required_issue` raises a `reboot_required_<entry_id>` repair issue while `hub.power.reboot_required` (odio-api 0.18.2+), synced from the startup snapshot then on every `hub.power.on_change`, deleted on unload. It is fixable only when the node can reboot; the fix flow (`RebootRequiredRepairFlow`) calls `hub.power.reboot()`.
+
 ### Entity base (`entity.py`)
 
 `OdioEntity(hub, entry_id, device_info)` — unique_id `f"{entry_id}_{_unique_suffix}"`, availability `hub.connected and _has_data()`, subscribes to `hub.on_connection_change` plus whatever `_change_sources()` returns, filtered by `_relevant_change(change, obj)`. `OdioBluetoothEntity` binds to `hub.bluetooth`. Per-item entities (service switch, pulse client, MPRIS player) filter notifications by their own key to limit state writes on resync fan-out.
@@ -49,6 +51,12 @@ All API communication and SSE state tracking is delegated to **pyodio's `OdioHub
 ### Update Platform (`update.py`)
 
 `OdioUpdateEntity` (only when `backends.upgrade`) reads `hub.upgrade` directly. `installed_version` is the detector `current` (fallback `server_info.api_version`); `latest_version` mirrors installed when no upgrade is available so HA reports "up to date". `supported_features` always includes `PROGRESS`, adds `INSTALL` only when `status.can_upgrade`. `async_install` → `hub.upgrade.start()`. Re-detection is intentionally **not** exposed (server-side systemd timer). The upgrade event semantics (the lifecycle `upgrade.info` `finished` event is the authoritative systemd job result; `upgrade.progress` drives `percent`/`step` only and never clears the run) live **in pyodio** and are tested there.
+
+### Other platforms
+
+- **`binary_sensor.py`** — connectivity (always available), Bluetooth pairing active, **reboot required** (power backend; `reboot_required_by` attribute, unavailable until `hub.power.capabilities` is set).
+- **`switch.py`** — user-scope systemd services, Bluetooth power/scan/per-device, and **audio processing** (`OdioProcessingSwitch`, one per `hub.audio.processing` feature, created dynamically since processing is not cached). On only while the feature is `active`: an `error` feature reads off, with `status`/`error` attributes. Known features use `PROCESSING_TRANSLATION_KEYS`; unknown ones keep their raw name.
+- **`event.py`** — `OdioRemoteEvent`, one per remote control (input backend), firing `pressed`/`released` with `key`/`code`/`action` from `hub.input.on_key`. Keyed by **device name**, not node path: `/dev/input/eventN` shifts across reboots and replugs, and `input.key` only carries the name. Available while a device of that name is `active`; added dynamically on `hub.input.on_change`.
 
 ### Entity Types (`media_player.py`)
 
@@ -67,7 +75,7 @@ Uses the low-level `pyodio.OdioClient` (no hub — a validation call shouldn't o
 
 ### Diagnostics (`diagnostics.py`)
 
-Config-entry diagnostics only (1 entry = 1 device). Dumps entry data, `runtime_data` and the hub's live `.state` dataclasses, then pseudonymizes: hostnames, IPs, MACs and users become per-dump tokens (`<host_1>`, `<ipv6_1>`, `<mac_1>`, `<user_1>`), matched from known field values first (case-sensitive, as written or lowercased, so hostname `debian` leaves "Debian GNU/Linux" alone) then regexes over every string, so sink names and descriptions keep their shape. Dict keys are never scrubbed except `service_mappings` keys (`client:`/`mpris:` names), so a hostname like `audio` cannot rename a field. The odios default `odio` (hostname, user, and the BT/AirPlay name a stock box announces) is never tokenized: it identifies nothing and would otherwise mangle "Odio Remote" and catalog text. `props` is dropped; `metadata` keeps its keys with redacted values. Mapped entity ids keep their domain and tokenize the object id (`media_player.<entity_n>`): they are named by other integrations and carry usernames, MACs and old hostnames. systemd unit names (hub services, `cached_services`, `scope/unit` mapping keys, the upgrade catalog's `services`) are kept verbatim and never learned from: they come from the odio-api whitelist or the catalog, and debugging mappings needs them exact. AirPlay sink (`raop_sink.*`) descriptions are announced names, tokenized as `<airplay_n>` unless already a token. Bluetooth device names become `<bt_n>` on whole-string matches only (generic names like "TV" must not hit `arte.tv`), so an AirPlay sink announced under a paired device's name shares its token; a known hostname wins over it.
+Config-entry diagnostics only (1 entry = 1 device). Dumps entry data, `runtime_data` and the hub's live `.state` dataclasses (including audio processing, input devices/bindings and live power capabilities), then pseudonymizes: hostnames, IPs, MACs and users become per-dump tokens (`<host_1>`, `<ipv6_1>`, `<mac_1>`, `<user_1>`), matched from known field values first (case-sensitive, as written or lowercased, so hostname `debian` leaves "Debian GNU/Linux" alone) then regexes over every string, so sink names and descriptions keep their shape. Dict keys are never scrubbed except `service_mappings` keys (`client:`/`mpris:` names), so a hostname like `audio` cannot rename a field. The odios default `odio` (hostname, user, and the BT/AirPlay name a stock box announces) is never tokenized: it identifies nothing and would otherwise mangle "Odio Remote" and catalog text. `props` is dropped; `metadata` keeps its keys with redacted values. Mapped entity ids keep their domain and tokenize the object id (`media_player.<entity_n>`): they are named by other integrations and carry usernames, MACs and old hostnames. systemd unit names (hub services, `cached_services`, `scope/unit` mapping keys, the upgrade catalog's `services`) are kept verbatim and never learned from: they come from the odio-api whitelist or the catalog, and debugging mappings needs them exact. AirPlay sink (`raop_sink.*`) descriptions are announced names, tokenized as `<airplay_n>` unless already a token. Bluetooth device names become `<bt_n>` on whole-string matches only (generic names like "TV" must not hit `arte.tv`), so an AirPlay sink announced under a paired device's name shares its token; a known hostname wins over it. Input devices of kind `forced` (named in the odio-api config) become `<remote_n>` the same way, unless already a Bluetooth name (first whole-name kind wins); IR/CEC/GPIO driver names and binding units are kept.
 
 ### Errors
 
@@ -81,7 +89,7 @@ Domain `odio_remote`, config keys, attribute names, `_MPRIS_BUS_PREFIX`. Endpoin
 
 Tests live in `custom_components/odio_remote/tests/`. `conftest.py` holds the dict fixtures (`MOCK_SERVER_INFO`, `MOCK_AUDIO_UNIFIED`, `MOCK_ALL_SERVICES`, `MOCK_BLUETOOTH_STATUS`, `MOCK_PLAYERS`, …) and the hub factory:
 
-- `make_hub(...)` — a **real `OdioHub`** seeded from the dict fixtures through pyodio's own `from_dict` parsers, with `hub.client` replaced by `create_autospec(OdioClient)` (assert commands with `hub.client.<method>.assert_awaited_with(...)`; `player_cover_url` stays real).
+- `make_hub(...)` — a **real `OdioHub`** seeded from the dict fixtures (`MOCK_INPUT_STATUS` via `input_status=`) through pyodio's own `from_dict` parsers, with `hub.client` replaced by `create_autospec(OdioClient)` (assert commands with `hub.client.<method>.assert_awaited_with(...)`; `player_cover_url` stays real).
 - `push_event(hub, type, payload)` — feeds a raw SSE event through the hub's real dispatch/parsing path.
 - `set_connected(hub, bool)` — flips SSE connectivity and notifies listeners.
 

@@ -56,6 +56,7 @@ All state is pushed by the server via **Server-Sent Events** — no polling afte
 - Default output sensor with full output attributes
 - Remote audio client entities (PipeWire tunnels from other machines)
 - No local clients for now due to name collision risks
+- **Audio processing** switches (odio-api 0.19+, when configured server-side): mono output, network sink (accept audio from other machines), discovery of the LAN's PulseAudio servers as outputs. A switch is on only while its feature is active; one that fails to apply reads off, with the server's reason in its `error` attribute.
 
 ### Services (systemd backend)
 - Start/stop switch per user-scope service
@@ -85,8 +86,16 @@ Connect to **external Bluetooth speakers / headphones** (outbound):
 - **One switch per known device** (paired/bonded) — turn on to connect, off to disconnect. Created dynamically; a device that leaves the known list goes unavailable instead of disappearing.
 - Once connected, the device becomes a PulseAudio/PipeWire sink — so it shows up in the receiver's **output source list** and is selectable as the default output, no extra setup.
 
+### Remote controls (input backend)
+odio-api 0.18+ reads remote controls itself (IR receivers, HDMI-CEC, GPIO buttons, Bluetooth/USB remotes named in its config) and acts on bound keys with no client. HA sees the key presses too:
+- One `event` entity per remote, firing `pressed` / `released` with the `key`, its `code` and the bound `action`, ready for automations
+- Only keys with a binding are published (no auto-repeat), so bind a key server-side to use it in HA
+- Remotes are named after their device; one plugged in later is added on the fly, one unplugged or unreadable goes unavailable
+
 ### Power (power backend)
 - Shutdown and reboot buttons
+- **Reboot required** sensor (odio-api 0.18.2+) — on when the system asks for a reboot (e.g. after a kernel upgrade), with the packages behind it
+- A **repair issue** is raised while a reboot is pending; fixing it reboots the machine
 
 ### Upgrade (upgrade backend)
 Exposes a server-configured upgrade as a native HA `update` entity, presented as **Firmware**. What gets detected and upgraded (version source, detection schedule, upgrade command) is **entirely configured on the go-odio-api server** — HA just reflects it.
@@ -171,6 +180,9 @@ All grouped under one device: **”Odio Remote (hostname)”**.
 |--------|-------------|
 | `sensor.odio_remote_[hostname]_default_output` | Current default audio output with full attributes (name, volume, muted, state, driver, etc.) |
 | `media_player.odio_remote_[hostname]_[client]` | Remote audio client (PulseAudio/PipeWire tunnel) — volume/mute, optional mapping |
+| `switch.odio_remote_[hostname]_mono_output` | Mono output processing (odio-api 0.19+, when configured) |
+| `switch.odio_remote_[hostname]_network_sink` | Network sink processing (odio-api 0.19+, when configured) |
+| `switch.odio_remote_[hostname]_network_output_discovery` | Zeroconf discovery of network outputs (odio-api 0.19+, when configured) |
 
 ### Services backend (systemd)
 | Entity | Description |
@@ -194,11 +206,17 @@ All grouped under one device: **”Odio Remote (hostname)”**.
 | `binary_sensor.odio_remote_[hostname]_bluetooth_pairing_active` | Pairing mode currently active (diagnostic) |
 | `sensor.odio_remote_[hostname]_bluetooth_connected_device` | Name of the connected device, empty when none |
 
+### Input backend
+| Entity | Description |
+|--------|-------------|
+| `event.odio_remote_[hostname]_[remote]` | One per remote control — `pressed` / `released` with `key`, `code`, `action` (dynamic) |
+
 ### Power backend
 | Entity | Description |
 |--------|-------------|
 | `button.odio_remote_[hostname]_power_off` | Shut down the machine |
 | `button.odio_remote_[hostname]_reboot` | Reboot the machine |
+| `binary_sensor.odio_remote_[hostname]_reboot_required` | Reboot pending, packages in `reboot_required_by` (diagnostic) |
 
 ### Upgrade backend
 | Entity | Description |
