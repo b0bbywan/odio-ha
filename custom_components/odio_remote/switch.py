@@ -1,4 +1,4 @@
-"""Switch platform for Odio Remote — start/stop user-scope systemd services."""
+"""Switch platform for Odio Remote — systemd services, Bluetooth, audio processing."""
 from __future__ import annotations
 
 import logging
@@ -9,7 +9,14 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from pyodio import BluetoothDevice, BluetoothDeviceState, OdioHub, Service, ServiceState
+from pyodio import (
+    BluetoothDevice,
+    BluetoothDeviceState,
+    OdioHub,
+    ProcessingFeature,
+    Service,
+    ServiceState,
+)
 
 from . import OdioConfigEntry
 from .entity import OdioBluetoothEntity, OdioEntity
@@ -22,6 +29,14 @@ from .helpers import (
 PARALLEL_UPDATES = 0
 
 _LOGGER = logging.getLogger(__name__)
+
+# Translation keys of the processing features odio-api knows (0.19); a
+# feature added later server-side keeps its raw name.
+PROCESSING_TRANSLATION_KEYS = {
+    "mono": "audio_processing_mono",
+    "network_sink": "audio_processing_network_sink",
+    "zeroconf_discover": "audio_processing_zeroconf_discover",
+}
 
 
 # =============================================================================
@@ -103,6 +118,30 @@ def _register_dynamic_bluetooth_devices(
     )
 
 
+def _register_dynamic_processing_features(
+    entry: OdioConfigEntry,
+    async_add_entities: AddEntitiesCallback,
+    initial_entities: list[SwitchEntity],
+) -> None:
+    """Add a switch when a processing feature shows up (first sync, new config)."""
+    rd = entry.runtime_data
+    register_dynamic_entities(
+        entry,
+        rd.hub.audio.on_change,
+        select_key=lambda obj: obj.name if isinstance(obj, ProcessingFeature) else None,
+        factory=lambda feature: OdioProcessingSwitch(
+            rd.hub, entry.entry_id, rd.device_info, feature.name
+        ),
+        initial_keys={
+            e.feature_name
+            for e in initial_entities
+            if isinstance(e, OdioProcessingSwitch)
+        },
+        label="audio processing switch(es)",
+        async_add_entities=async_add_entities,
+    )
+
+
 async def async_setup_entry(
     hass: HomeAssistant,
     entry: OdioConfigEntry,
@@ -121,10 +160,21 @@ async def async_setup_entry(
     if backends.systemd:
         entities += _build_service_switches(entry)
 
+    # Processing features are not cached: after an API-down startup they come
+    # in through the dynamic registration below on the first sync.
+    if backends.pulseaudio:
+        entities += [
+            OdioProcessingSwitch(rd.hub, entry.entry_id, rd.device_info, name)
+            for name in rd.hub.audio.processing
+        ]
+
     async_add_entities(entities)
 
     if backends.bluetooth:
         _register_dynamic_bluetooth_devices(entry, async_add_entities, entities)
+
+    if backends.pulseaudio:
+        _register_dynamic_processing_features(entry, async_add_entities, entities)
 
     if not backends.systemd:
         return
@@ -318,3 +368,70 @@ class OdioBluetoothDeviceSwitch(OdioBluetoothEntity, SwitchEntity):
     async def async_turn_off(self, **kwargs: Any) -> None:
         """Disconnect the device."""
         await self._hub.bluetooth.disconnect(self._address)
+
+
+class OdioProcessingSwitch(OdioEntity, SwitchEntity):
+    """Switch that enables/disables an audio processing feature (odio-api 0.19+).
+
+    On only while the feature is ``active``: a feature asked for but failing
+    to apply (``error``) reads off, with the reason in ``error``.
+    """
+
+    _attr_entity_category = EntityCategory.CONFIG
+
+    def __init__(
+        self,
+        hub: OdioHub,
+        entry_id: str,
+        device_info: DeviceInfo,
+        name: str,
+    ) -> None:
+        self._feature_name = name
+        self._unique_suffix = f"audio_processing_{name}"
+        super().__init__(hub, entry_id, device_info)
+        translation_key = PROCESSING_TRANSLATION_KEYS.get(name)
+        if translation_key:
+            self._attr_translation_key = translation_key
+        else:
+            self._attr_name = name
+
+    @property
+    def feature_name(self) -> str:
+        """Return the server-side name of the processing feature."""
+        return self._feature_name
+
+    def _feature(self) -> ProcessingFeature | None:
+        return self._hub.audio.processing.get(self._feature_name)
+
+    def _change_sources(self) -> tuple:
+        return (self._hub.audio.on_change,)
+
+    def _relevant_change(self, change: str, obj: Any) -> bool:
+        return isinstance(obj, ProcessingFeature) and obj.name == self._feature_name
+
+    def _has_data(self) -> bool:
+        return self._feature() is not None
+
+    @property
+    def is_on(self) -> bool:
+        """Return True while the feature is active."""
+        feature = self._feature()
+        return bool(feature and feature.active)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        """Return the raw feature status and its error, if any."""
+        feature = self._feature()
+        if feature is None:
+            return None
+        return {"status": feature.status, "error": feature.error or None}
+
+    @api_command
+    async def async_turn_on(self, **kwargs: Any) -> None:
+        """Enable the processing feature."""
+        await self._hub.client.enable_processing(self._feature_name)
+
+    @api_command
+    async def async_turn_off(self, **kwargs: Any) -> None:
+        """Disable the processing feature."""
+        await self._hub.client.disable_processing(self._feature_name)

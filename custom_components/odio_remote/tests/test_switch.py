@@ -9,12 +9,14 @@ from custom_components.odio_remote.switch import (
     OdioBluetoothDeviceSwitch,
     OdioBluetoothScanSwitch,
     OdioBluetoothSwitch,
+    OdioProcessingSwitch,
     OdioServiceSwitch,
     async_setup_entry,
 )
 
 from .conftest import (
     MOCK_ALL_SERVICES,
+    MOCK_AUDIO_UNIFIED,
     MOCK_BLUETOOTH_STATUS,
     MOCK_DEVICE_INFO,
     MOCK_SERVER_INFO,
@@ -519,3 +521,125 @@ class TestBluetoothDeviceSwitchSetup:
         push_event(hub, "bluetooth.updated", MOCK_BLUETOOTH_STATUS)
 
         assert len([e for e in added if isinstance(e, OdioBluetoothDeviceSwitch)]) == count
+
+
+# ---------------------------------------------------------------------------
+# OdioProcessingSwitch — audio processing features (odio-api 0.19+)
+# ---------------------------------------------------------------------------
+
+MOCK_PROCESSING = [
+    {"name": "mono", "state": "active"},
+    {"name": "network_sink", "state": "disabled"},
+    {"name": "zeroconf_discover", "state": "error", "error": "module-zeroconf-discover not found"},
+]
+
+
+def _processing_hub(processing=MOCK_PROCESSING, connected=True):
+    return make_hub(audio={**MOCK_AUDIO_UNIFIED, "processing": processing}, connected=connected)
+
+
+def _make_processing_switch(name="mono", hub=None):
+    hub = hub or _processing_hub()
+    return OdioProcessingSwitch(hub, ENTRY_ID, MOCK_DEVICE_INFO, name), hub
+
+
+class TestOdioProcessingSwitch:
+
+    def test_unique_id(self):
+        assert _make_processing_switch()[0].unique_id == f"{ENTRY_ID}_audio_processing_mono"
+
+    def test_known_feature_translated(self):
+        switch, _ = _make_processing_switch("network_sink")
+        assert switch.translation_key == "audio_processing_network_sink"
+
+    def test_unknown_feature_keeps_raw_name(self):
+        hub = _processing_hub([{"name": "equalizer", "state": "disabled"}])
+        switch, _ = _make_processing_switch("equalizer", hub)
+        assert switch.translation_key is None
+        assert switch.name == "equalizer"
+
+    def test_entity_category_is_config(self):
+        assert _make_processing_switch()[0].entity_category == EntityCategory.CONFIG
+
+    def test_on_when_active(self):
+        switch, _ = _make_processing_switch("mono")
+        assert switch.is_on is True
+        assert switch.extra_state_attributes == {"status": "active", "error": None}
+
+    def test_off_when_disabled(self):
+        assert _make_processing_switch("network_sink")[0].is_on is False
+
+    def test_off_with_error_when_failing(self):
+        switch, _ = _make_processing_switch("zeroconf_discover")
+        assert switch.is_on is False
+        assert switch.extra_state_attributes == {
+            "status": "error",
+            "error": "module-zeroconf-discover not found",
+        }
+
+    def test_unavailable_when_feature_gone(self):
+        switch, _ = _make_processing_switch("mono", _processing_hub([]))
+        assert switch.available is False
+        assert switch.extra_state_attributes is None
+
+    def test_unavailable_when_disconnected(self):
+        switch, _ = _make_processing_switch("mono", _processing_hub(connected=False))
+        assert switch.available is False
+
+    async def test_turn_on_enables(self):
+        switch, hub = _make_processing_switch("network_sink")
+        await switch.async_turn_on()
+        hub.client.enable_processing.assert_awaited_once_with("network_sink")
+
+    async def test_turn_off_disables(self):
+        switch, hub = _make_processing_switch("mono")
+        await switch.async_turn_off()
+        hub.client.disable_processing.assert_awaited_once_with("mono")
+
+    async def test_processing_event_writes_own_state_only(self):
+        switch, hub = _make_processing_switch("network_sink")
+        switch.hass = MagicMock()
+        switch.async_on_remove = MagicMock()
+        switch.async_write_ha_state = MagicMock()
+        await switch.async_added_to_hass()
+
+        push_event(hub, "audio.processing.updated", [{"name": "mono", "state": "disabled"}])
+        switch.async_write_ha_state.assert_not_called()
+
+        push_event(hub, "audio.processing.updated", [{"name": "network_sink", "state": "active"}])
+        switch.async_write_ha_state.assert_called_once()
+        assert switch.is_on is True
+
+
+class TestProcessingSwitchSetup:
+
+    async def test_one_switch_per_feature(self):
+        entry = _make_entry(_processing_hub(), server_info=_backends(bluetooth=False, systemd=False))
+        added = await _setup(entry)
+        assert sorted(e.feature_name for e in added if isinstance(e, OdioProcessingSwitch)) == [
+            "mono", "network_sink", "zeroconf_discover",
+        ]
+
+    async def test_none_without_processing_configured(self):
+        entry = _make_entry(make_hub(audio=MOCK_AUDIO_UNIFIED), server_info=_backends(bluetooth=False))
+        added = await _setup(entry)
+        assert not any(isinstance(e, OdioProcessingSwitch) for e in added)
+
+    async def test_none_without_pulseaudio_backend(self):
+        entry = _make_entry(_processing_hub(), server_info=_backends(pulseaudio=False))
+        added = await _setup(entry)
+        assert not any(isinstance(e, OdioProcessingSwitch) for e in added)
+
+    async def test_feature_appearing_later_is_added_once(self):
+        hub = make_hub(connected=False)
+        entry = _make_entry(hub, server_info=_backends(bluetooth=False, systemd=False))
+        unloads = []
+        entry.async_on_unload = unloads.append
+        added = await _setup(entry)
+        assert not any(isinstance(e, OdioProcessingSwitch) for e in added)
+
+        push_event(hub, "audio.processing.updated", [{"name": "mono", "state": "active"}])
+        push_event(hub, "audio.processing.updated", [{"name": "mono", "state": "disabled"}])
+
+        new = [e for e in added if isinstance(e, OdioProcessingSwitch)]
+        assert [e.feature_name for e in new] == ["mono"]
