@@ -7,6 +7,7 @@ from pyodio import (
     AudioServerState,
     AudioSnapshot,
     BluetoothState,
+    InputStatus,
     OdioClient,
     OdioEvent,
     OdioHub,
@@ -290,6 +291,20 @@ MOCK_REMOTE_CLIENTS = [
     },
 ]
 
+# GET /input (odio-api 0.18+): an IR receiver and an unreadable CEC adapter
+MOCK_INPUT_STATUS: dict[str, Any] = {
+    "devices": [
+        {"path": "/dev/input/event0", "name": "gpio_ir_recv", "kind": "ir", "state": "active"},
+        {"path": "/dev/input/event3", "name": "vc4-hdmi", "kind": "cec", "state": "denied"},
+    ],
+    "bindings": [
+        {"key": "KEY_PLAYPAUSE", "action": "player.play_pause"},
+        {"key": "KEY_VOLUMEUP", "action": "volume.up"},
+        {"key": "KEY_RED", "action": "service.restart", "unit": "mpd.service"},
+    ],
+}
+
+
 # ---------------------------------------------------------------------------
 # Hub factory — a real pyodio OdioHub with a mocked REST client, seeded from
 # the dict fixtures above through the library's own from_dict parsers.
@@ -305,6 +320,7 @@ def make_hub(
     bluetooth: dict[str, Any] | None = None,
     players: list[dict[str, Any]] | None = None,
     upgrade: dict[str, Any] | None = None,
+    input_status: dict[str, Any] | None = None,
     connected: bool = True,
 ) -> OdioHub:
     """Build a real OdioHub seeded from dict fixtures, with the client mocked."""
@@ -330,6 +346,8 @@ def make_hub(
         hub.players._set_snapshot([PlayerState.from_dict(p) for p in players])
     if upgrade is not None:
         hub.upgrade._set_status(UpgradeStatus.from_dict(upgrade))
+    if input_status is not None:
+        hub.input._set_status(InputStatus.from_dict(input_status))
     set_connected(hub, connected)
     return hub
 
