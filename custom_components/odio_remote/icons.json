@@ -3,6 +3,12 @@
     "binary_sensor": {
       "bluetooth_pairing_active": {
         "default": "mdi:bluetooth-connect"
+      },
+      "reboot_required": {
+        "default": "mdi:restart",
+        "state": {
+          "on": "mdi:restart-alert"
+        }
       }
     },
     "button": {

@@ -210,6 +210,36 @@ class TestAsyncSetupEntry:
 # =============================================================================
 
 
+class TestRebootRequiredIssue:
+
+    @pytest.mark.asyncio
+    async def test_registered_with_power_backend(self):
+        hass = _make_hass()
+        entry = _make_entry()
+        hub = _prepare_hub(make_hub())
+        with patch(
+            "custom_components.odio_remote.async_register_reboot_required_issue"
+        ) as register:
+            await _setup(hass, entry, hub)
+        register.assert_called_once_with(
+            hass, entry, hub, "htpc", entry.runtime_data.power_capabilities
+        )
+
+    @pytest.mark.asyncio
+    async def test_not_registered_without_power_backend(self):
+        hass = _make_hass()
+        entry = _make_entry()
+        hub = _prepare_hub(make_hub(server_info={
+            **MOCK_SERVER_INFO,
+            "backends": {**MOCK_SERVER_INFO["backends"], "power": False},
+        }))
+        with patch(
+            "custom_components.odio_remote.async_register_reboot_required_issue"
+        ) as register:
+            await _setup(hass, entry, hub)
+        register.assert_not_called()
+
+
 class TestDegradedStartup:
 
     @pytest.mark.asyncio

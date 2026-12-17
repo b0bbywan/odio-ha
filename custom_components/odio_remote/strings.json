@@ -54,7 +54,8 @@
   "entity": {
     "binary_sensor": {
       "connection_status": {"name": "Connection"},
-      "bluetooth_pairing_active": {"name": "Bluetooth Pairing"}
+      "bluetooth_pairing_active": {"name": "Bluetooth Pairing"},
+      "reboot_required": {"name": "Reboot Required"}
     },
     "button": {
       "power_off": {"name": "Power Off"},
@@ -127,6 +128,23 @@
       "no_api_url": "API URL not configured",
       "no_mappable_entities": "No services or clients available to map",
       "not_loaded": "Integration not loaded"
+    }
+  },
+  "issues": {
+    "reboot_required": {
+      "title": "{name} needs a reboot",
+      "fix_flow": {
+        "step": {
+          "confirm": {
+            "title": "Reboot {name}",
+            "description": "Updates installed on {name} only take effect after a reboot (requested by: {packages}). Submit to reboot it now: playback stops and the Odio API is unreachable until it is back."
+          }
+        },
+        "abort": {
+          "not_loaded": "The Odio Remote integration is not loaded",
+          "cannot_connect": "Cannot reach the Odio API to reboot the device"
+        }
+      }
     }
   },
   "exceptions": {

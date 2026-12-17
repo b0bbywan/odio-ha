@@ -23,6 +23,7 @@ from .const import (
 from .helpers import async_get_mac_from_ip
 from .migrate import migrate_mpris_service_mappings, migrate_mpris_unique_ids
 from .models import StartupData
+from .repairs import async_register_reboot_required_issue
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -154,6 +155,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: OdioConfigEntry) -> bool
         _cache_services(hass, entry, hub)
     if backends.upgrade:
         _register_sw_version_sync(hass, entry, hub)
+    if backends.power:
+        async_register_reboot_required_issue(
+            hass, entry, hub, server_info.hostname or entry.title, startup.power
+        )
 
     # On SSE (re)connect, re-detect backends: an upgrade can add/remove a
     # backend, which needs a full reload to rebuild entities. The hub resyncs

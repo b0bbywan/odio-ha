@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
@@ -32,6 +33,10 @@ async def async_setup_entry(
     if rd.server_info.backends.bluetooth:
         entities.append(
             OdioBluetoothPairingActiveSensor(rd.hub, entry.entry_id, rd.device_info)
+        )
+    if rd.server_info.backends.power:
+        entities.append(
+            OdioRebootRequiredSensor(rd.hub, entry.entry_id, rd.device_info)
         )
     async_add_entities(entities)
 
@@ -66,3 +71,31 @@ class OdioBluetoothPairingActiveSensor(OdioBluetoothEntity, BinarySensorEntity):
     def is_on(self) -> bool:
         """Return True when Bluetooth pairing mode is active."""
         return self._hub.bluetooth.pairing_active
+
+
+class OdioRebootRequiredSensor(OdioEntity, BinarySensorEntity):
+    """Binary sensor reporting a pending reboot (e.g. after a kernel upgrade).
+
+    Fed by ``GET /power`` / ``power.updated`` (odio-api 0.18.2+); older
+    servers always report off.
+    """
+
+    _attr_translation_key = "reboot_required"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _unique_suffix = "reboot_required"
+
+    def _change_sources(self) -> tuple:
+        return (self._hub.power.on_change,)
+
+    def _has_data(self) -> bool:
+        return self._hub.power.capabilities is not None
+
+    @property
+    def is_on(self) -> bool:
+        """Return True while the node asks for a reboot."""
+        return self._hub.power.reboot_required
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Return the packages that asked for the reboot."""
+        return {"reboot_required_by": self._hub.power.reboot_required_by}
