@@ -62,6 +62,19 @@
       "reboot": {"name": "Redémarrer"},
       "bluetooth_pairing": {"name": "Pairing Bluetooth"}
     },
+    "event": {
+      "remote": {
+        "name": "Télécommande",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "pressed": "Appuyée",
+              "released": "Relâchée"
+            }
+          }
+        }
+      }
+    },
     "select": {
       "bluetooth_pair": {"name": "Appairer un appareil Bluetooth"}
     },

@@ -62,6 +62,19 @@
       "reboot": {"name": "Reboot"},
       "bluetooth_pairing": {"name": "Bluetooth Pairing"}
     },
+    "event": {
+      "remote": {
+        "name": "Remote",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "pressed": "Pressed",
+              "released": "Released"
+            }
+          }
+        }
+      }
+    },
     "select": {
       "bluetooth_pair": {"name": "Pair Bluetooth Device"}
     },
