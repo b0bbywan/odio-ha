@@ -356,11 +356,6 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(
             step_id="services",
             data_schema=flow_schema(schema),
-            description_placeholders={
-                "services_info": (
-                    "Associez vos services audio à des entités media_player existantes dans Home Assistant (optionnel)."
-                )
-            },
         )
 
     async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
@@ -536,10 +531,4 @@ class OdioOptionsFlow(OptionsFlowWithReload):
         return self.async_show_form(
             step_id="mappings",
             data_schema=flow_schema(vol.Schema(schema_dict)),
-            description_placeholders={
-                "info": (
-                    "Associez vos services et clients distants à des entités "
-                    "media_player existantes. Laissez vide pour supprimer l'association."
-                )
-            },
         )
