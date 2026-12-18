@@ -1,4 +1,5 @@
 """Tests for Odio Remote diagnostics."""
+
 import json
 import re
 from unittest.mock import MagicMock
@@ -27,8 +28,16 @@ from .conftest import (
 )
 
 SECRETS = [
-    "htpc", "rasponkyo", "nas-2", "2a01:cb0c", "AA:BB:CC:DD:EE:FF",
-    "11:22:33:44:55:66", "192.168.1.42", "remote-host", "xbmc", "pi@",
+    "htpc",
+    "rasponkyo",
+    "nas-2",
+    "2a01:cb0c",
+    "AA:BB:CC:DD:EE:FF",
+    "11:22:33:44:55:66",
+    "192.168.1.42",
+    "remote-host",
+    "xbmc",
+    "pi@",
 ]
 
 
@@ -62,7 +71,6 @@ async def _full_dump():
 
 
 class TestConfigEntryDiagnostics:
-
     @pytest.mark.asyncio
     async def test_no_sensitive_value_leaks(self):
         dumped = json.dumps(await _full_dump(), default=str)
@@ -79,9 +87,7 @@ class TestConfigEntryDiagnostics:
         local, remote = diag["audio"]["clients"]
         assert local["host"] == server_host
         assert remote["host"] != server_host
-        assert diag["bluetooth"]["state"]["known_devices"][0]["address"] == (
-            diag["bluetooth"]["devices"][0]["address"]
-        )
+        assert diag["bluetooth"]["state"]["known_devices"][0]["address"] == (diag["bluetooth"]["devices"][0]["address"])
 
     @pytest.mark.asyncio
     async def test_free_form_strings_keep_their_shape(self):
@@ -89,24 +95,24 @@ class TestConfigEntryDiagnostics:
         names = [o["name"] for o in diag["audio"]["outputs"]]
         descriptions = [o["description"] for o in diag["audio"]["outputs"]]
         assert "alsa_output.pci-0000_00_1f.3.analog-stereo" in names
-        assert any(
-            re.fullmatch(r"raop_sink\.<host_\d+>\.local\.<ipv6_\d+>\.5000", n) for n in names
-        )
-        assert any(
-            re.fullmatch(r"Built-in Audio Stereo on <user_\d+>@<host_\d+>", d)
-            for d in descriptions
-        )
+        assert any(re.fullmatch(r"raop_sink\.<host_\d+>\.local\.<ipv6_\d+>\.5000", n) for n in names)
+        assert any(re.fullmatch(r"Built-in Audio Stereo on <user_\d+>@<host_\d+>", d) for d in descriptions)
         assert diag["entry"]["data"]["api_url"] == "http://<ip_1>:8018"
         assert diag["entry"]["data"]["mac"] == "<mac_1>"
 
     @pytest.mark.asyncio
     async def test_airplay_names_tokenized(self):
-        hub = make_hub(audio={**MOCK_AUDIO_UNIFIED, "outputs": [
-            {"name": "raop_sink.a.local.10.0.0.1.5000", "description": "SnapAir"},
-            {"name": "raop_sink.b.local.10.0.0.2.5000", "description": "SnapAir"},
-            {"name": "raop_sink.kodi.local.10.0.0.3.5000", "description": "kodi"},
-            {"name": "tunnel.c.local.sink", "description": "Stereo on pi@c"},
-        ]})
+        hub = make_hub(
+            audio={
+                **MOCK_AUDIO_UNIFIED,
+                "outputs": [
+                    {"name": "raop_sink.a.local.10.0.0.1.5000", "description": "SnapAir"},
+                    {"name": "raop_sink.b.local.10.0.0.2.5000", "description": "SnapAir"},
+                    {"name": "raop_sink.kodi.local.10.0.0.3.5000", "description": "kodi"},
+                    {"name": "tunnel.c.local.sink", "description": "Stereo on pi@c"},
+                ],
+            }
+        )
         diag = await async_get_config_entry_diagnostics(MagicMock(), _make_entry(hub))
         descriptions = [o["description"] for o in diag["audio"]["outputs"]]
         assert descriptions[0] == descriptions[1] == "<airplay_1>"
@@ -115,9 +121,12 @@ class TestConfigEntryDiagnostics:
 
     @pytest.mark.asyncio
     async def test_airplay_sink_named_after_bluetooth_device_shares_token(self):
-        bluetooth = {**MOCK_BLUETOOTH_STATUS, "known_devices": [
-            {**MOCK_BLUETOOTH_STATUS["known_devices"][0], "name": "SnapAir"},
-        ]}
+        bluetooth = {
+            **MOCK_BLUETOOTH_STATUS,
+            "known_devices": [
+                {**MOCK_BLUETOOTH_STATUS["known_devices"][0], "name": "SnapAir"},
+            ],
+        }
         hub = make_hub(audio=MOCK_AUDIO_UNIFIED, bluetooth=bluetooth)
         diag = await async_get_config_entry_diagnostics(MagicMock(), _make_entry(hub))
         raop = next(o for o in diag["audio"]["outputs"] if o["name"].startswith("raop_sink."))
@@ -126,9 +135,12 @@ class TestConfigEntryDiagnostics:
     @pytest.mark.asyncio
     async def test_bluez_sink_shares_device_tokens(self):
         hub = make_hub(
-            audio={**MOCK_AUDIO_UNIFIED, "outputs": [
-                {"name": "bluez_output.AA_BB_CC_DD_EE_FF.1", "description": "Pixel 6a"},
-            ]},
+            audio={
+                **MOCK_AUDIO_UNIFIED,
+                "outputs": [
+                    {"name": "bluez_output.AA_BB_CC_DD_EE_FF.1", "description": "Pixel 6a"},
+                ],
+            },
             bluetooth=MOCK_BLUETOOTH_STATUS,
         )
         diag = await async_get_config_entry_diagnostics(MagicMock(), _make_entry(hub))
@@ -186,25 +198,32 @@ class TestNewDomainsDiagnostics:
     @staticmethod
     async def _dump(**hub_kwargs):
         hub = make_hub(**hub_kwargs)
-        hub.power._set_capabilities(PowerCapabilities.from_dict(
-            {"reboot": True, "reboot_required": True, "reboot_required_by": ["libc6"]}
-        ))
+        hub.power._set_capabilities(
+            PowerCapabilities.from_dict({"reboot": True, "reboot_required": True, "reboot_required_by": ["libc6"]})
+        )
         return await async_get_config_entry_diagnostics(MagicMock(), _make_entry(hub))
 
     @pytest.mark.asyncio
     async def test_live_power_dumped(self):
         diag = await self._dump()
         assert diag["power"] == {
-            "reboot": True, "power_off": False,
-            "reboot_required": True, "reboot_required_by": ["libc6"],
+            "reboot": True,
+            "power_off": False,
+            "reboot_required": True,
+            "reboot_required_by": ["libc6"],
         }
 
     @pytest.mark.asyncio
     async def test_processing_dumped_with_error_scrubbed(self):
-        diag = await self._dump(audio={**MOCK_AUDIO_UNIFIED, "processing": [
-            {"name": "mono", "state": "active"},
-            {"name": "network_sink", "state": "error", "error": "cannot bind 192.168.1.42:4713"},
-        ]})
+        diag = await self._dump(
+            audio={
+                **MOCK_AUDIO_UNIFIED,
+                "processing": [
+                    {"name": "mono", "state": "active"},
+                    {"name": "network_sink", "state": "error", "error": "cannot bind 192.168.1.42:4713"},
+                ],
+            }
+        )
         assert diag["audio"]["processing"] == [
             {"name": "mono", "status": "active", "error": ""},
             {"name": "network_sink", "status": "error", "error": "cannot bind <ip_1>:4713"},
@@ -214,24 +233,26 @@ class TestNewDomainsDiagnostics:
     async def test_input_driver_names_and_units_kept(self):
         diag = await self._dump(input_status=MOCK_INPUT_STATUS)
         assert [d["name"] for d in diag["input"]["devices"]] == ["gpio_ir_recv", "vc4-hdmi"]
-        assert diag["input"]["bindings"] == [
-            {"unit": "", **b} for b in MOCK_INPUT_STATUS["bindings"]
-        ]
+        assert diag["input"]["bindings"] == [{"unit": "", **b} for b in MOCK_INPUT_STATUS["bindings"]]
 
     @pytest.mark.asyncio
     async def test_forced_remote_name_tokenized(self):
-        status = {"devices": [
-            {"path": "/dev/input/event4", "name": "Alice Remote", "kind": "forced", "state": "active"},
-        ]}
+        status = {
+            "devices": [
+                {"path": "/dev/input/event4", "name": "Alice Remote", "kind": "forced", "state": "active"},
+            ]
+        }
         diag = await self._dump(input_status=status)
         assert diag["input"]["devices"][0]["name"] == "<remote_1>"
 
     @pytest.mark.asyncio
     async def test_bluetooth_remote_shares_bt_token(self):
         bt_name = MOCK_BLUETOOTH_STATUS["known_devices"][0]["name"]
-        status = {"devices": [
-            {"path": "/dev/input/event4", "name": bt_name, "kind": "forced", "state": "active"},
-        ]}
+        status = {
+            "devices": [
+                {"path": "/dev/input/event4", "name": bt_name, "kind": "forced", "state": "active"},
+            ]
+        }
         diag = await self._dump(bluetooth=MOCK_BLUETOOTH_STATUS, input_status=status)
         remote = diag["input"]["devices"][0]["name"]
         assert re.fullmatch(r"<bt_\d+>", remote)
@@ -239,7 +260,6 @@ class TestNewDomainsDiagnostics:
 
 
 class TestPseudonymizer:
-
     @pytest.mark.parametrize(
         ("text", "expected"),
         [
@@ -261,8 +281,12 @@ class TestPseudonymizer:
     @pytest.mark.parametrize(
         "text",
         [
-            "19:06:00", "PipeWire 1.4.2", "999.1.1.1", "v0.6.0-rc.1-main",
-            "alsa_output.pci-0000_00_1f.3", "aa:bb_cc:dd_ee:ff",
+            "19:06:00",
+            "PipeWire 1.4.2",
+            "999.1.1.1",
+            "v0.6.0-rc.1-main",
+            "alsa_output.pci-0000_00_1f.3",
+            "aa:bb_cc:dd_ee:ff",
         ],
     )
     def test_lookalikes_untouched(self, text):
@@ -277,23 +301,28 @@ class TestPseudonymizer:
         pseudo = _Pseudonymizer()
         pseudo.add_known("host", "MyPi")
         pseudo.add_known("host", "debian")
-        assert pseudo.scrub("MyPi mypi MYPI debian Debian") == (
-            "<host_1> <host_1> MYPI <host_2> Debian"
-        )
+        assert pseudo.scrub("MyPi mypi MYPI debian Debian") == ("<host_1> <host_1> MYPI <host_2> Debian")
 
     def test_stock_odio_name_never_tokenized(self):
         pseudo = _Pseudonymizer()
         pseudo.add_known("host", "odio")
         pseudo.add_known("host", "odio.local")
-        assert [pseudo.scrub(s) for s in (
-            "Tunnel for odio@odio", "http://odio.local:8018", "pi@odio-2",
-        )] == ["Tunnel for odio@odio", "http://odio.local:8018", "<user_1>@<host_1>"]
+        assert [
+            pseudo.scrub(s)
+            for s in (
+                "Tunnel for odio@odio",
+                "http://odio.local:8018",
+                "pi@odio-2",
+            )
+        ] == ["Tunnel for odio@odio", "http://odio.local:8018", "<user_1>@<host_1>"]
 
     def test_whole_values_match_entire_strings_only(self):
         pseudo = _Pseudonymizer()
         pseudo.add_whole("bt", "TV")
         assert [pseudo.scrub(s) for s in ("tv", "arte.tv", "TV Speaker")] == [
-            "<bt_1>", "arte.tv", "TV Speaker",
+            "<bt_1>",
+            "arte.tv",
+            "TV Speaker",
         ]
 
     def test_known_host_wins_over_whole_value(self):
@@ -315,9 +344,7 @@ class TestPseudonymizer:
         assert pseudo.scrub("10.0.0.7 10.0.0.8 10.0.0.7") == "<ip_1> <ip_2> <ip_1>"
 
     def test_ipv4_between_dots(self):
-        assert _Pseudonymizer().scrub("raop_sink.x.local.192.168.1.21.5000") == (
-            "raop_sink.<host_1>.local.<ip_1>.5000"
-        )
+        assert _Pseudonymizer().scrub("raop_sink.x.local.192.168.1.21.5000") == ("raop_sink.<host_1>.local.<ip_1>.5000")
 
     def test_discovered_hosts_scrubbed_everywhere(self):
         data = {

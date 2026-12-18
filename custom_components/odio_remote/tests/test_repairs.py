@@ -1,4 +1,5 @@
 """Tests for the pending-reboot repair issue and its fix flow."""
+
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -50,7 +51,6 @@ def mock_ir():
 
 
 class TestSyncIssue:
-
     def test_issue_id_per_entry(self):
         assert reboot_required_issue_id(ENTRY_ID) == ISSUE_ID
 
@@ -86,7 +86,6 @@ class TestSyncIssue:
 
 
 class TestRegisterIssue:
-
     def test_syncs_from_startup_snapshot(self, mock_ir):
         hub = make_hub()
         async_register_reboot_required_issue(MagicMock(), _make_entry(), hub, "htpc", PENDING)
@@ -145,7 +144,6 @@ def _loaded_entry(hub):
 
 
 class TestFixFlow:
-
     async def test_create_fix_flow(self):
         flow = await async_create_fix_flow(MagicMock(), ISSUE_ID, {"entry_id": ENTRY_ID})
         assert isinstance(flow, RebootRequiredRepairFlow)

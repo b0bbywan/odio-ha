@@ -1,4 +1,5 @@
 """Diagnostics for Odio Remote."""
+
 from __future__ import annotations
 
 import ipaddress
@@ -97,16 +98,10 @@ class _Pseudonymizer:
         if kind and text.lower() not in self._known:
             return self.token(kind, text)
         if self._known and self._known_re is None:
-            alternatives = "|".join(
-                re.escape(v) for v in sorted(self._known, key=len, reverse=True)
-            )
-            self._known_re = re.compile(
-                rf"(?<![{_HOST_EDGE}])(?:{alternatives})(?![{_HOST_EDGE}])"
-            )
+            alternatives = "|".join(re.escape(v) for v in sorted(self._known, key=len, reverse=True))
+            self._known_re = re.compile(rf"(?<![{_HOST_EDGE}])(?:{alternatives})(?![{_HOST_EDGE}])")
         if self._known_re is not None:
-            text = self._known_re.sub(
-                lambda m: self.token(self._known[m[0].lower()], m[0]), text
-            )
+            text = self._known_re.sub(lambda m: self.token(self._known[m[0].lower()], m[0]), text)
         text = _MAC_RE.sub(lambda m: self.token("mac", m[0]), text)
         text = _IPV6_RE.sub(
             lambda m: self.token("ipv6", m[0]) if _ip_kind(m[0]) == "ipv6" else m[0],
@@ -118,8 +113,7 @@ class _Pseudonymizer:
         )
         text = _LOCAL_RE.sub(lambda m: f"{self.token('host', m[1])}.local", text)
         return _USER_AT_RE.sub(
-            lambda m: f"{self.token('user', m[1])}@"
-            f"{m[2] if m[2].startswith('<') else self.token('host', m[2])}",
+            lambda m: f"{self.token('user', m[1])}@{m[2] if m[2].startswith('<') else self.token('host', m[2])}",
             text,
         )
 
@@ -185,22 +179,18 @@ def _mask_entities(pseudo: _Pseudonymizer, mappings: dict[str, Any]) -> dict[str
     for key, entity_id in mappings.items():
         if isinstance(entity_id, str):
             domain, _, object_id = entity_id.rpartition(".")
-            entity_id = f"{domain}.{pseudo.token('entity', object_id)}" if domain else (
-                pseudo.token("entity", object_id)
+            entity_id = (
+                f"{domain}.{pseudo.token('entity', object_id)}" if domain else (pseudo.token("entity", object_id))
             )
         masked[key] = entity_id
     return masked
 
 
-def _unit_names(
-    entry: OdioConfigEntry, upgrade: UpgradeStatus | None
-) -> Iterator[str]:
+def _unit_names(entry: OdioConfigEntry, upgrade: UpgradeStatus | None) -> Iterator[str]:
     """systemd units: whitelisted or catalog names, kept verbatim for debugging."""
     services = [(s.state.scope, s.state.name) for s in entry.runtime_data.hub.services.values()]
     services += [
-        (s.get("scope", ""), s.get("name", ""))
-        for s in entry.data.get("cached_services") or []
-        if isinstance(s, dict)
+        (s.get("scope", ""), s.get("name", "")) for s in entry.data.get("cached_services") or [] if isinstance(s, dict)
     ]
     for scope, name in services:
         yield name
@@ -218,9 +208,7 @@ def _unit_names(
             yield from (s for s in role["services"] if isinstance(s, str))
 
 
-async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: OdioConfigEntry
-) -> dict[str, Any]:
+async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: OdioConfigEntry) -> dict[str, Any]:
     """Return pseudonymized diagnostics for a config entry."""
     runtime = entry.runtime_data
     hub = runtime.hub

@@ -1,4 +1,5 @@
 """Media player platform for Odio Remote."""
+
 from __future__ import annotations
 
 import logging
@@ -153,11 +154,7 @@ def _register_dynamic_services(
         ctx.hub.services.on_change,
         select_key=_select_key,
         factory=lambda service: OdioServiceMediaPlayer(ctx, service.state),
-        initial_keys={
-            e.service_key
-            for e in initial_entities
-            if isinstance(e, OdioServiceMediaPlayer)
-        },
+        initial_keys={e.service_key for e in initial_entities if isinstance(e, OdioServiceMediaPlayer)},
         label="service media_player(s)",
         async_add_entities=async_add_entities,
     )
@@ -182,9 +179,7 @@ def _register_dynamic_clients(
         select_key=_select_key,
         factory=lambda client: OdioPulseClientMediaPlayer(ctx, client.state),
         initial_keys={
-            entity._client_name
-            for entity in initial_entities
-            if isinstance(entity, OdioPulseClientMediaPlayer)
+            entity._client_name for entity in initial_entities if isinstance(entity, OdioPulseClientMediaPlayer)
         },
         label="remote client media_player(s)",
         async_add_entities=async_add_entities,
@@ -199,9 +194,7 @@ def _register_dynamic_mpris(
 ) -> None:
     """Register listener for newly discovered MPRIS players."""
     known_mpris_players: dict[str, OdioMPRISMediaPlayer] = {
-        entity._player_name: entity
-        for entity in initial_entities
-        if isinstance(entity, OdioMPRISMediaPlayer)
+        entity._player_name: entity for entity in initial_entities if isinstance(entity, OdioMPRISMediaPlayer)
     }
     known_app_names: set[str] = {e._app_name for e in known_mpris_players.values()}
 
@@ -225,9 +218,9 @@ def _register_dynamic_mpris(
                 return
             sibling = next(
                 (
-                    p for p in ctx.hub.players.values()
-                    if extract_mpris_app_name(p.bus_name) == entity._app_name
-                    and p.bus_name not in known_mpris_players
+                    p
+                    for p in ctx.hub.players.values()
+                    if extract_mpris_app_name(p.bus_name) == entity._app_name and p.bus_name not in known_mpris_players
                 ),
                 None,
             )
@@ -241,10 +234,7 @@ def _register_dynamic_mpris(
             # The app already has an entity — rebind it if it is currently
             # unavailable (e.g. Chrome restarted with a new bus_name / PID).
             existing = next(
-                (
-                    e for e in known_mpris_players.values()
-                    if e._app_name == app_name and not e.available
-                ),
+                (e for e in known_mpris_players.values() if e._app_name == app_name and not e.available),
                 None,
             )
             if existing is not None:
@@ -391,9 +381,7 @@ class OdioReceiverMediaPlayer(PlayerControlMixin, OdioEntity, MediaPlayerEntity)
         if player is not None:
             return MediaPlayerState.PLAYING if player.is_playing else MediaPlayerState.PAUSED
 
-        if self._backends.pulseaudio and any(
-            not client.corked for client in self._hub.audio.clients.values()
-        ):
+        if self._backends.pulseaudio and any(not client.corked for client in self._hub.audio.clients.values()):
             return MediaPlayerState.PLAYING
 
         return MediaPlayerState.IDLE
@@ -531,10 +519,7 @@ class OdioServiceMediaPlayer(MappedEntityMixin, OdioEntity, MediaPlayerEntity):
     @property
     def supported_features(self) -> MediaPlayerEntityFeature:
         """Flag media player features that are supported."""
-        base_features = (
-            MediaPlayerEntityFeature.TURN_ON
-            | MediaPlayerEntityFeature.TURN_OFF
-        )
+        base_features = MediaPlayerEntityFeature.TURN_ON | MediaPlayerEntityFeature.TURN_OFF
         mapped_features = self._get_mapped_attribute("supported_features")
         return self._get_supported_features(base_features, mapped_features)
 
@@ -787,14 +772,9 @@ class OdioMPRISMediaPlayer(PlayerControlMixin, MappedEntityMixin, OdioEntity, Me
                 features |= MediaPlayerEntityFeature.VOLUME_SET | MediaPlayerEntityFeature.VOLUME_STEP
             if player.tracklist_supported:
                 # PLAY_MEDIA covers GoTo on a browsed entry; editing needs AddTrack.
-                features |= (
-                    MediaPlayerEntityFeature.BROWSE_MEDIA | MediaPlayerEntityFeature.PLAY_MEDIA
-                )
+                features |= MediaPlayerEntityFeature.BROWSE_MEDIA | MediaPlayerEntityFeature.PLAY_MEDIA
                 if player.can_edit_tracks:
-                    features |= (
-                        MediaPlayerEntityFeature.MEDIA_ENQUEUE
-                        | MediaPlayerEntityFeature.CLEAR_PLAYLIST
-                    )
+                    features |= MediaPlayerEntityFeature.MEDIA_ENQUEUE | MediaPlayerEntityFeature.CLEAR_PLAYLIST
 
         return self._get_supported_features(features, mapped_features)
 
@@ -884,9 +864,7 @@ class OdioMPRISMediaPlayer(PlayerControlMixin, MappedEntityMixin, OdioEntity, Me
         )
 
     @api_command
-    async def async_play_media(
-        self, media_type: MediaType | str, media_id: str, **kwargs: Any
-    ) -> None:
+    async def async_play_media(self, media_type: MediaType | str, media_id: str, **kwargs: Any) -> None:
         """Play a tracklist entry, or add a URI to the tracklist."""
         player = self._player()
         if player is None or not player.tracklist_supported:
@@ -913,9 +891,7 @@ class OdioMPRISMediaPlayer(PlayerControlMixin, MappedEntityMixin, OdioEntity, Me
 
         # HA-internal URIs (TTS, local media) -> absolute http(s) URL.
         if media_source.is_media_source_id(media_id):
-            sourced = await media_source.async_resolve_media(
-                self.hass, media_id, self.entity_id
-            )
+            sourced = await media_source.async_resolve_media(self.hass, media_id, self.entity_id)
             media_id = async_process_play_media_url(self.hass, sourced.url)
 
         enqueue = kwargs.get(ATTR_MEDIA_ENQUEUE)

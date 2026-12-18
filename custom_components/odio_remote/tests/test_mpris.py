@@ -1,4 +1,5 @@
 """Tests for OdioMPRISMediaPlayer entity properties, actions and SSE-driven state."""
+
 from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -86,7 +87,6 @@ class TestMPRISUniqueId:
 
 
 class TestMPRISEntityProperties:
-
     def test_state_playing(self):
         entity, _ = _make_entity({**MOCK_SPOTIFY, "playback_status": "Playing"})
         assert entity.state == MediaPlayerState.PLAYING
@@ -216,33 +216,48 @@ class TestMPRISEntityProperties:
 
 
 class TestMPRISSseFlow:
-
     def test_update_event_changes_state(self):
         entity, hub = _make_entity(MOCK_SPOTIFY)
-        push_event(hub, "player.updated", {
-            "data": {**MOCK_SPOTIFY, "playback_status": "Paused"},
-            "emitted_at": EMITTED_AT_MS,
-        })
+        push_event(
+            hub,
+            "player.updated",
+            {
+                "data": {**MOCK_SPOTIFY, "playback_status": "Paused"},
+                "emitted_at": EMITTED_AT_MS,
+            },
+        )
         assert entity.state == MediaPlayerState.PAUSED
 
     def test_position_event_updates_position_and_timestamp(self):
         entity, hub = _make_entity(MOCK_SPOTIFY, extra_players=[MOCK_CHROME])
-        push_event(hub, "player.position", [{
-            "bus_name": SPOTIFY_BUS,
-            "position": 99000000,
-            "emitted_at": EMITTED_AT_MS,
-        }])
+        push_event(
+            hub,
+            "player.position",
+            [
+                {
+                    "bus_name": SPOTIFY_BUS,
+                    "position": 99000000,
+                    "emitted_at": EMITTED_AT_MS,
+                }
+            ],
+        )
         assert entity.media_position == 99
         expected_ts = datetime.fromtimestamp(EMITTED_AT_MS / 1000, tz=UTC)
         assert entity.media_position_updated_at == expected_ts
 
     def test_position_event_leaves_other_players_untouched(self):
         entity, hub = _make_entity(MOCK_CHROME, extra_players=[MOCK_SPOTIFY])
-        push_event(hub, "player.position", [{
-            "bus_name": SPOTIFY_BUS,
-            "position": 50000000,
-            "emitted_at": EMITTED_AT_MS,
-        }])
+        push_event(
+            hub,
+            "player.position",
+            [
+                {
+                    "bus_name": SPOTIFY_BUS,
+                    "position": 50000000,
+                    "emitted_at": EMITTED_AT_MS,
+                }
+            ],
+        )
         assert entity.media_position == MOCK_CHROME["position"] // 1_000_000
 
     def test_removed_event_turns_entity_off(self):
@@ -258,7 +273,6 @@ class TestMPRISSseFlow:
 
 
 class TestMPRISEntityActions:
-
     async def test_play_uses_api_when_capable(self):
         entity, hub = _make_entity(MOCK_SPOTIFY)
         await entity.async_media_play()
@@ -392,7 +406,6 @@ def _with_tracklist(tracklist=MOCK_TRACKLIST, player=MOCK_SPOTIFY):
 
 
 class TestMPRISTracklistFeatures:
-
     def test_no_tracklist_features_when_unsupported(self):
         entity, _ = _make_entity(MOCK_SPOTIFY)
         features = entity.supported_features
@@ -420,7 +433,6 @@ class TestMPRISTracklistFeatures:
 
 
 class TestMPRISBrowseMedia:
-
     async def test_browse_lists_tracks(self):
         entity, _ = _with_tracklist()
         root = await entity.async_browse_media()
@@ -459,7 +471,6 @@ class TestMPRISBrowseMedia:
 
 
 class TestMPRISPlayMedia:
-
     async def test_known_track_id_goes_to_it(self):
         entity, hub = _with_tracklist()
         await entity.async_play_media(MediaType.MUSIC, SPOTIFY_TRACK_ID)
@@ -468,18 +479,14 @@ class TestMPRISPlayMedia:
 
     async def test_enqueue_add_appends_at_the_end(self):
         entity, hub = _with_tracklist()
-        await entity.async_play_media(
-            MediaType.MUSIC, "spotify:track:new", enqueue=MediaPlayerEnqueue.ADD
-        )
+        await entity.async_play_media(MediaType.MUSIC, "spotify:track:new", enqueue=MediaPlayerEnqueue.ADD)
         hub.client.player_tracklist_add.assert_awaited_once_with(
             SPOTIFY_BUS, "spotify:track:new", after_track=None, set_as_current=False
         )
 
     async def test_enqueue_next_inserts_after_current_track(self):
         entity, hub = _with_tracklist()
-        await entity.async_play_media(
-            MediaType.MUSIC, "spotify:track:new", enqueue=MediaPlayerEnqueue.NEXT
-        )
+        await entity.async_play_media(MediaType.MUSIC, "spotify:track:new", enqueue=MediaPlayerEnqueue.NEXT)
         hub.client.player_tracklist_add.assert_awaited_once_with(
             SPOTIFY_BUS, "spotify:track:new", after_track=SPOTIFY_TRACK_ID, set_as_current=False
         )
@@ -493,9 +500,7 @@ class TestMPRISPlayMedia:
 
     async def test_enqueue_replace_clears_first(self):
         entity, hub = _with_tracklist()
-        await entity.async_play_media(
-            MediaType.MUSIC, "spotify:track:new", enqueue=MediaPlayerEnqueue.REPLACE
-        )
+        await entity.async_play_media(MediaType.MUSIC, "spotify:track:new", enqueue=MediaPlayerEnqueue.REPLACE)
         assert hub.client.player_tracklist_remove.await_count == 2
         hub.client.player_tracklist_add.assert_awaited_once_with(
             SPOTIFY_BUS, "spotify:track:new", after_track=None, set_as_current=True
@@ -555,7 +560,6 @@ class TestMPRISPlayMedia:
 
 
 class TestMPRISClearPlaylist:
-
     async def test_clear_removes_every_track(self):
         entity, hub = _with_tracklist()
         await entity.async_clear_playlist()

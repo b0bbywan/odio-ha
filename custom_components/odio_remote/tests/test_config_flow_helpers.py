@@ -1,4 +1,5 @@
 """Tests for config_flow_helpers."""
+
 import pytest
 from pyodio import AudioClientState, PlayerState, ServiceState
 
@@ -47,9 +48,7 @@ class TestBuildMappingSchema:
     def test_single_entity_with_mapping(self):
         """Test single entity with existing mapping."""
         services = [_svc("user", "mpd.service")]
-        mappings = {
-            "user/mpd.service": "media_player.mpd_test"
-        }
+        mappings = {"user/mpd.service": "media_player.mpd_test"}
 
         schema = build_mapping_schema(services, mappings, get_service_keys)
 
@@ -92,46 +91,32 @@ class TestParseMappingsFromInput:
     def test_add_new_mapping(self):
         """Test adding a new mapping."""
         services = [_svc("user", "mpd.service")]
-        user_input = {
-            "user_mpd.service": "media_player.mpd_test"
-        }
+        user_input = {"user_mpd.service": "media_player.mpd_test"}
 
-        result = parse_mappings_from_input(
-            user_input, services, {}, get_service_keys, False
-        )
+        result = parse_mappings_from_input(user_input, services, {}, get_service_keys, False)
 
         assert result == {"user/mpd.service": "media_player.mpd_test"}
 
     def test_update_existing_mapping(self):
         """Test updating an existing mapping."""
         services = [_svc("user", "mpd.service")]
-        existing = {
-            "user/mpd.service": "media_player.old_mpd"
-        }
-        user_input = {
-            "user_mpd.service": "media_player.new_mpd"
-        }
+        existing = {"user/mpd.service": "media_player.old_mpd"}
+        user_input = {"user_mpd.service": "media_player.new_mpd"}
 
-        result = parse_mappings_from_input(
-            user_input, services, existing, get_service_keys, False
-        )
+        result = parse_mappings_from_input(user_input, services, existing, get_service_keys, False)
 
         assert result == {"user/mpd.service": "media_player.new_mpd"}
 
     def test_delete_mapping(self):
         """Test deleting a mapping via checkbox."""
         services = [_svc("user", "mpd.service")]
-        existing = {
-            "user/mpd.service": "media_player.mpd_test"
-        }
+        existing = {"user/mpd.service": "media_player.mpd_test"}
         user_input = {
             "user_mpd.service": "media_player.mpd_test",
             "user_mpd.service_delete": True,  # Delete checkbox checked
         }
 
-        result = parse_mappings_from_input(
-            user_input, services, existing, get_service_keys, False
-        )
+        result = parse_mappings_from_input(user_input, services, existing, get_service_keys, False)
 
         # Mapping should be removed
         assert result == {}
@@ -143,13 +128,9 @@ class TestParseMappingsFromInput:
             "user/mpd.service": "media_player.mpd_test",
             "client:Remote Client": "media_player.remote_test",  # Different type
         }
-        user_input = {
-            "user_mpd.service": "media_player.mpd_updated"
-        }
+        user_input = {"user_mpd.service": "media_player.mpd_updated"}
 
-        result = parse_mappings_from_input(
-            user_input, services, existing, get_service_keys, preserve_others=True
-        )
+        result = parse_mappings_from_input(user_input, services, existing, get_service_keys, preserve_others=True)
 
         # Should update MPD and preserve client mapping
         assert result == {
@@ -164,13 +145,9 @@ class TestParseMappingsFromInput:
             "user/mpd.service": "media_player.mpd_test",
             "client:Remote Client": "media_player.remote_test",
         }
-        user_input = {
-            "user_mpd.service": "media_player.mpd_updated"
-        }
+        user_input = {"user_mpd.service": "media_player.mpd_updated"}
 
-        result = parse_mappings_from_input(
-            user_input, services, existing, get_service_keys, preserve_others=False
-        )
+        result = parse_mappings_from_input(user_input, services, existing, get_service_keys, preserve_others=False)
 
         # Should only have MPD mapping
         assert result == {
@@ -180,16 +157,12 @@ class TestParseMappingsFromInput:
     def test_empty_entity_value_removes_mapping(self):
         """Test that empty entity value removes the mapping."""
         services = [_svc("user", "mpd.service")]
-        existing = {
-            "user/mpd.service": "media_player.mpd_test"
-        }
+        existing = {"user/mpd.service": "media_player.mpd_test"}
         user_input = {
             "user_mpd.service": "",  # Empty value
         }
 
-        result = parse_mappings_from_input(
-            user_input, services, existing, get_service_keys, False
-        )
+        result = parse_mappings_from_input(user_input, services, existing, get_service_keys, False)
 
         # Empty value should not create mapping
         assert result == {}
@@ -197,16 +170,12 @@ class TestParseMappingsFromInput:
     def test_none_entity_value_removes_mapping(self):
         """Test that None entity value removes the mapping."""
         services = [_svc("user", "mpd.service")]
-        existing = {
-            "user/mpd.service": "media_player.mpd_test"
-        }
+        existing = {"user/mpd.service": "media_player.mpd_test"}
         user_input = {
             "user_mpd.service": None,  # None value
         }
 
-        result = parse_mappings_from_input(
-            user_input, services, existing, get_service_keys, False
-        )
+        result = parse_mappings_from_input(user_input, services, existing, get_service_keys, False)
 
         # None value should not create mapping
         assert result == {}
@@ -230,9 +199,7 @@ class TestParseMappingsFromInput:
             "system_upmpdcli.service": "media_player.upnp_new",  # Add new
         }
 
-        result = parse_mappings_from_input(
-            user_input, services, existing, get_service_keys, preserve_others=True
-        )
+        result = parse_mappings_from_input(user_input, services, existing, get_service_keys, preserve_others=True)
 
         assert result == {
             "user/mpd.service": "media_player.mpd_new",

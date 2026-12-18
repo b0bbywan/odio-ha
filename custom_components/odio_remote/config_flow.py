@@ -110,9 +110,7 @@ async def async_validate_api(hass: HomeAssistant, api_url: str) -> dict[str, Any
     }
 
 
-async def async_fetch_available_services(
-    hass: HomeAssistant, api_url: str
-) -> list[ServiceState]:
+async def async_fetch_available_services(hass: HomeAssistant, api_url: str) -> list[ServiceState]:
     """Fetch available services from API.
 
     Returns list of enabled, supported services.
@@ -124,9 +122,7 @@ async def async_fetch_available_services(
         return []
 
 
-async def async_fetch_remote_clients(
-    hass: HomeAssistant, api_url: str
-) -> list[AudioClientState]:
+async def async_fetch_remote_clients(hass: HomeAssistant, api_url: str) -> list[AudioClientState]:
     """Fetch remote clients (not on server host).
 
     Only fetches audio clients if the pulseaudio backend is enabled.
@@ -146,16 +142,10 @@ async def async_fetch_remote_clients(
     except OdioError:
         return []
 
-    return [
-        audio_client
-        for audio_client in clients
-        if audio_client.host and audio_client.host != server_info.hostname
-    ]
+    return [audio_client for audio_client in clients if audio_client.host and audio_client.host != server_info.hostname]
 
 
-async def async_fetch_mpris_players(
-    hass: HomeAssistant, api_url: str
-) -> list[PlayerState]:
+async def async_fetch_mpris_players(hass: HomeAssistant, api_url: str) -> list[PlayerState]:
     """Fetch MPRIS players if the mpris backend is enabled."""
     client = _client(hass, api_url)
 
@@ -180,9 +170,7 @@ async def async_fetch_mpris_players(
 # =============================================================================
 
 
-def add_suggested_values_to_schema(
-    data_schema: vol.Schema, suggested_values: dict[str, Any]
-) -> vol.Schema:
+def add_suggested_values_to_schema(data_schema: vol.Schema, suggested_values: dict[str, Any]) -> vol.Schema:
     """Make a copy of the schema, populated with suggested values."""
     schema: dict[Any, Any] = {}
     for key, val in data_schema.schema.items():
@@ -239,11 +227,7 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
 
         try:
             info = await async_validate_api(self.hass, api_url)
-            self._services = [
-                svc
-                for svc in info.get("services", [])
-                if svc.exists
-            ]
+            self._services = [svc for svc in info.get("services", []) if svc.exists]
             _LOGGER.info("Found %d existing services", len(self._services))
 
         except CannotConnect:
@@ -256,9 +240,7 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
 
         return errors
 
-    async def async_step_user(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle the initial step - API URL configuration."""
         errors: dict[str, str] = {}
 
@@ -282,9 +264,7 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
         )
 
-    async def async_step_zeroconf(
-        self, discovery_info: ZeroconfServiceInfo
-    ) -> ConfigFlowResult:
+    async def async_step_zeroconf(self, discovery_info: ZeroconfServiceInfo) -> ConfigFlowResult:
         """Handle zeroconf discovery."""
         _LOGGER.debug(
             "Zeroconf discovery: host=%s addresses=%s port=%s hostname=%s",
@@ -299,9 +279,7 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
             discovery_info.host,
         )
         if host != discovery_info.host:
-            _LOGGER.debug(
-                "Zeroconf: picked IPv4 %s over host %s", host, discovery_info.host
-            )
+            _LOGGER.debug("Zeroconf: picked IPv4 %s over host %s", host, discovery_info.host)
         port = discovery_info.port
         api_url = f"http://{host}:{port}"
 
@@ -317,9 +295,7 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
         _LOGGER.debug("Zeroconf: will configure api_url=%s", api_url)
         return await self.async_step_zeroconf_confirm()
 
-    async def async_step_zeroconf_confirm(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_zeroconf_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Confirm the discovered Odio instance."""
         if user_input is not None:
             errors = await self._async_validate_api_url(self._data[CONF_API_URL])
@@ -335,34 +311,26 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
             },
         )
 
-    async def async_step_sse(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_sse(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Configure SSE keepalive interval."""
         if user_input is not None:
-            self._options[CONF_KEEPALIVE_INTERVAL] = user_input.get(
-                CONF_KEEPALIVE_INTERVAL, DEFAULT_KEEPALIVE_INTERVAL
-            )
+            self._options[CONF_KEEPALIVE_INTERVAL] = user_input.get(CONF_KEEPALIVE_INTERVAL, DEFAULT_KEEPALIVE_INTERVAL)
             return await self.async_step_services()
 
         schema = vol.Schema(
             {
-                vol.Optional(CONF_KEEPALIVE_INTERVAL): vol.All(
-                    vol.Coerce(int), vol.Range(min=10, max=120)
-                ),
+                vol.Optional(CONF_KEEPALIVE_INTERVAL): vol.All(vol.Coerce(int), vol.Range(min=10, max=120)),
             }
         )
 
         return self.async_show_form(
             step_id="sse",
-            data_schema=flow_schema(add_suggested_values_to_schema(
-                schema, {CONF_KEEPALIVE_INTERVAL: DEFAULT_KEEPALIVE_INTERVAL}
-            )),
+            data_schema=flow_schema(
+                add_suggested_values_to_schema(schema, {CONF_KEEPALIVE_INTERVAL: DEFAULT_KEEPALIVE_INTERVAL})
+            ),
         )
 
-    async def async_step_services(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_services(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle service mapping step."""
         if user_input is not None:
             # Parse mappings using generic helper
@@ -390,15 +358,12 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
             data_schema=flow_schema(schema),
             description_placeholders={
                 "services_info": (
-                    "Associez vos services audio à des entités media_player "
-                    "existantes dans Home Assistant (optionnel)."
+                    "Associez vos services audio à des entités media_player existantes dans Home Assistant (optionnel)."
                 )
             },
         )
 
-    async def async_step_reconfigure(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Handle reconfiguration (e.g. changing the port)."""
         errors: dict[str, str] = {}
 
@@ -412,14 +377,10 @@ class OdioConfigFlow(ConfigFlow, domain=DOMAIN):
                     data_updates={CONF_API_URL: api_url},
                 )
 
-        current_url = self._get_reconfigure_entry().data.get(
-            CONF_API_URL, "http://localhost:8018"
-        )
+        current_url = self._get_reconfigure_entry().data.get(CONF_API_URL, "http://localhost:8018")
         return self.async_show_form(
             step_id="reconfigure",
-            data_schema=flow_schema(add_suggested_values_to_schema(
-                STEP_USER_DATA_SCHEMA, {CONF_API_URL: current_url}
-            )),
+            data_schema=flow_schema(add_suggested_values_to_schema(STEP_USER_DATA_SCHEMA, {CONF_API_URL: current_url})),
             errors=errors,
         )
 
@@ -455,9 +416,7 @@ class OdioOptionsFlow(OptionsFlowWithReload):
         self._clients = await async_fetch_remote_clients(self.hass, api_url)
         self._players = await async_fetch_mpris_players(self.hass, api_url)
 
-    async def async_step_init(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Manage the options - show menu."""
         # Initialize from current config
         self._data = dict(self.config_entry.data)
@@ -471,9 +430,7 @@ class OdioOptionsFlow(OptionsFlowWithReload):
             },
         )
 
-    async def async_step_sse(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_sse(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Configure SSE keepalive interval."""
         if user_input is not None:
             new_options = dict(self._options)
@@ -488,16 +445,12 @@ class OdioOptionsFlow(OptionsFlowWithReload):
 
         schema = vol.Schema(
             {
-                vol.Optional(CONF_KEEPALIVE_INTERVAL): vol.All(
-                    vol.Coerce(int), vol.Range(min=10, max=120)
-                ),
+                vol.Optional(CONF_KEEPALIVE_INTERVAL): vol.All(vol.Coerce(int), vol.Range(min=10, max=120)),
             }
         )
 
         suggested = {
-            CONF_KEEPALIVE_INTERVAL: self._options.get(
-                CONF_KEEPALIVE_INTERVAL, DEFAULT_KEEPALIVE_INTERVAL
-            ),
+            CONF_KEEPALIVE_INTERVAL: self._options.get(CONF_KEEPALIVE_INTERVAL, DEFAULT_KEEPALIVE_INTERVAL),
         }
 
         return self.async_show_form(
@@ -505,9 +458,7 @@ class OdioOptionsFlow(OptionsFlowWithReload):
             data_schema=flow_schema(add_suggested_values_to_schema(schema, suggested)),
         )
 
-    async def async_step_mappings(
-        self, user_input: dict[str, Any] | None = None
-    ) -> ConfigFlowResult:
+    async def async_step_mappings(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Configure entity mappings for services and clients."""
         api_url = self._data.get(CONF_API_URL)
 
@@ -569,23 +520,17 @@ class OdioOptionsFlow(OptionsFlowWithReload):
 
         # Add service selectors using generic helper
         if self._services:
-            service_schema = build_mapping_schema(
-                self._services, current_mappings, get_service_keys
-            )
+            service_schema = build_mapping_schema(self._services, current_mappings, get_service_keys)
             schema_dict.update(service_schema.schema)
 
         # Add client selectors using generic helper
         if self._clients:
-            client_schema = build_mapping_schema(
-                self._clients, current_mappings, get_client_keys
-            )
+            client_schema = build_mapping_schema(self._clients, current_mappings, get_client_keys)
             schema_dict.update(client_schema.schema)
 
         # Add player selectors using generic helper
         if self._players:
-            player_schema = build_mapping_schema(
-                self._players, current_mappings, get_player_keys
-            )
+            player_schema = build_mapping_schema(self._players, current_mappings, get_player_keys)
             schema_dict.update(player_schema.schema)
 
         return self.async_show_form(

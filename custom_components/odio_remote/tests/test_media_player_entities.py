@@ -1,4 +1,5 @@
 """Tests for media_player entity classes (Receiver, Service, PulseClient)."""
+
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -29,6 +30,7 @@ ENTRY_ID = "test_entry_id"
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_ctx(hub, service_mappings=None, backends=None, server_hostname="htpc"):
     return _MediaPlayerContext(
         entry_id=ENTRY_ID,
@@ -50,7 +52,6 @@ def _audio(clients, outputs=None):
 
 
 class TestExtractMprisAppName:
-
     def test_standard_bus_name(self):
         assert extract_mpris_app_name("org.mpris.MediaPlayer2.mpd") == "mpd"
 
@@ -61,30 +62,16 @@ class TestExtractMprisAppName:
         assert extract_mpris_app_name("com.example.player") == "com.example.player"
 
     def test_reverse_dns_app_name(self):
-        assert (
-            extract_mpris_app_name("org.mpris.MediaPlayer2.io.bassi.Amberol")
-            == "io.bassi.Amberol"
-        )
+        assert extract_mpris_app_name("org.mpris.MediaPlayer2.io.bassi.Amberol") == "io.bassi.Amberol"
 
     def test_reverse_dns_app_name_with_instance(self):
-        assert (
-            extract_mpris_app_name(
-                "org.mpris.MediaPlayer2.org.gnome.Music.instance123"
-            )
-            == "org.gnome.Music"
-        )
+        assert extract_mpris_app_name("org.mpris.MediaPlayer2.org.gnome.Music.instance123") == "org.gnome.Music"
 
     def test_firefox_underscore_instance_suffix(self):
-        assert (
-            extract_mpris_app_name("org.mpris.MediaPlayer2.firefox.instance_1_52")
-            == "firefox"
-        )
+        assert extract_mpris_app_name("org.mpris.MediaPlayer2.firefox.instance_1_52") == "firefox"
 
     def test_app_name_ending_in_instance_not_stripped(self):
-        assert (
-            extract_mpris_app_name("org.mpris.MediaPlayer2.foo.instance")
-            == "foo.instance"
-        )
+        assert extract_mpris_app_name("org.mpris.MediaPlayer2.foo.instance") == "foo.instance"
 
 
 # ---------------------------------------------------------------------------
@@ -93,7 +80,6 @@ class TestExtractMprisAppName:
 
 
 class TestReceiverEntity:
-
     def _make_receiver(
         self,
         clients=None,
@@ -127,15 +113,11 @@ class TestReceiverEntity:
         assert entity.state == MediaPlayerState.IDLE
 
     def test_state_playing_from_mpris_without_pulseaudio_backend(self):
-        entity, _ = self._make_receiver(
-            players=[MOCK_PLAYERS[0]], backends=Backends(mpris=True)
-        )
+        entity, _ = self._make_receiver(players=[MOCK_PLAYERS[0]], backends=Backends(mpris=True))
         assert entity.state == MediaPlayerState.PLAYING
 
     def test_state_off_when_disconnected_without_pulseaudio_backend(self):
-        entity, _ = self._make_receiver(
-            players=[MOCK_PLAYERS[0]], backends=Backends(mpris=True), connected=False
-        )
+        entity, _ = self._make_receiver(players=[MOCK_PLAYERS[0]], backends=Backends(mpris=True), connected=False)
         assert entity.state == MediaPlayerState.OFF
 
     def test_state_idle_no_active_clients(self):
@@ -147,9 +129,7 @@ class TestReceiverEntity:
         assert entity.state == MediaPlayerState.PLAYING
 
     def test_state_playing_with_playing_mpris_player(self):
-        entity, _ = self._make_receiver(
-            clients=[{"name": "c1", "corked": True}], players=[MOCK_PLAYERS[0]]
-        )
+        entity, _ = self._make_receiver(clients=[{"name": "c1", "corked": True}], players=[MOCK_PLAYERS[0]])
         assert entity.state == MediaPlayerState.PLAYING
 
     # -- supported_features --
@@ -258,7 +238,6 @@ class TestReceiverEntity:
 
 
 class TestServiceEntity:
-
     def _make_service(self, service_info=None, services_data=None, mappings=None, connected=True):
         svc_info = service_info or MOCK_SERVICES[0]
         hub = make_hub(
@@ -418,7 +397,6 @@ class TestServiceEntity:
 
 
 class TestPulseClientEntity:
-
     def _make_client(self, client_data=None, clients=None, mappings=None, connected=True):
         client = client_data or MOCK_REMOTE_CLIENTS[0]
         hub = make_hub(
@@ -535,11 +513,14 @@ class TestPulseClientEntity:
         assert attrs["status"] == "disconnected"
 
     def test_extra_attrs_with_props(self):
-        client = {**MOCK_REMOTE_CLIENTS[0], "props": {
-            "native-protocol.peer": "192.168.1.50",
-            "application.process.host": "remote-box",
-            "application.version": "1.2.3",
-        }}
+        client = {
+            **MOCK_REMOTE_CLIENTS[0],
+            "props": {
+                "native-protocol.peer": "192.168.1.50",
+                "application.process.host": "remote-box",
+                "application.version": "1.2.3",
+            },
+        }
         entity, _ = self._make_client(client_data=client, clients=[client])
         attrs = entity.extra_state_attributes
         assert attrs["connection"] == "192.168.1.50"
@@ -591,7 +572,6 @@ class TestPulseClientEntity:
 
 
 class TestMediaPlayerAsyncSetupEntry:
-
     def _make_entry(self, hub, mappings=None):
         entry = MagicMock()
         entry.entry_id = ENTRY_ID

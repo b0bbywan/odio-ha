@@ -1,4 +1,5 @@
 """Tests for OdioReceiverMediaPlayer: source (audio output) and active player."""
+
 from unittest.mock import MagicMock
 
 import pytest
@@ -43,8 +44,8 @@ def _make_receiver(outputs=None, backends=None, seed_audio=True):
 # source_list
 # ---------------------------------------------------------------------------
 
-class TestReceiverSourceList:
 
+class TestReceiverSourceList:
     def test_returns_output_descriptions(self):
         receiver, _ = _make_receiver(outputs=MOCK_OUTPUTS)
         sources = receiver.source_list
@@ -66,8 +67,8 @@ class TestReceiverSourceList:
 # source (current)
 # ---------------------------------------------------------------------------
 
-class TestReceiverSource:
 
+class TestReceiverSource:
     def test_returns_default_output(self):
         receiver, _ = _make_receiver(outputs=MOCK_OUTPUTS)
         assert receiver.source == "Audio interne Stéréo on pi@rasponkyold"
@@ -86,8 +87,8 @@ class TestReceiverSource:
 # async_select_source
 # ---------------------------------------------------------------------------
 
-class TestReceiverSelectSource:
 
+class TestReceiverSelectSource:
     async def test_calls_api_with_output_name(self):
         receiver, hub = _make_receiver(outputs=MOCK_OUTPUTS)
 
@@ -109,8 +110,8 @@ class TestReceiverSelectSource:
 # supported_features includes SELECT_SOURCE
 # ---------------------------------------------------------------------------
 
-class TestReceiverSupportedFeatures:
 
+class TestReceiverSupportedFeatures:
     def test_includes_select_source_with_pulseaudio(self):
         receiver, _ = _make_receiver(outputs=MOCK_OUTPUTS)
         assert receiver.supported_features & MediaPlayerEntityFeature.SELECT_SOURCE
@@ -141,20 +142,21 @@ REMOTE_CLIENT = {"name": "Tunnel for me@laptop", "host": "laptop", "corked": Fal
 
 
 class TestReceiverActivePlayer:
-
     async def _make(self, *players, clients=(), outputs=(), backends=None):
         hub = make_hub(
             audio={"kind": "pipewire", "clients": list(clients), "outputs": list(outputs)},
             players=list(players),
         )
-        receiver = OdioReceiverMediaPlayer(_MediaPlayerContext(
-            entry_id=ENTRY_ID,
-            hub=hub,
-            device_info=MOCK_DEVICE_INFO,
-            service_mappings={},
-            backends=backends or Backends(mpris=True, pulseaudio=True),
-            server_hostname="htpc",
-        ))
+        receiver = OdioReceiverMediaPlayer(
+            _MediaPlayerContext(
+                entry_id=ENTRY_ID,
+                hub=hub,
+                device_info=MOCK_DEVICE_INFO,
+                service_mappings={},
+                backends=backends or Backends(mpris=True, pulseaudio=True),
+                server_hostname="htpc",
+            )
+        )
         receiver.hass = MagicMock()
         receiver.async_write_ha_state = MagicMock()
         await receiver.async_added_to_hass()

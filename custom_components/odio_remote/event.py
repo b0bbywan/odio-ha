@@ -1,4 +1,5 @@
 """Event platform for Odio Remote — key presses on the node's remote controls."""
+
 from __future__ import annotations
 
 import logging
@@ -90,10 +91,7 @@ class OdioRemoteEvent(OdioEntity, EventEntity):
 
     def _has_data(self) -> bool:
         """Available while a device of this name is open and readable."""
-        return any(
-            device.name == self._device_name and device.active
-            for device in self._hub.input.devices.values()
-        )
+        return any(device.name == self._device_name and device.active for device in self._hub.input.devices.values())
 
     @callback
     def _handle_key(self, event: InputKeyEvent) -> None:

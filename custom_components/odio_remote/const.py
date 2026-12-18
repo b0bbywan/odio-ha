@@ -1,4 +1,5 @@
 """Constants for the Odio Remote integration."""
+
 from typing import Final
 
 DOMAIN: Final = "odio_remote"

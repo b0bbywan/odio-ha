@@ -1,4 +1,5 @@
 """Mixins for media_player entities: mapped-entity delegation and MPRIS player control."""
+
 from __future__ import annotations
 
 import logging
@@ -43,11 +44,7 @@ class MappedEntityMixin(Entity):
         await super().async_added_to_hass()
         mapped = self._mapped_entity
         if mapped:
-            self.async_on_remove(
-                async_track_state_change_event(
-                    self.hass, [mapped], self._handle_mapped_state_change
-                )
-            )
+            self.async_on_remove(async_track_state_change_event(self.hass, [mapped], self._handle_mapped_state_change))
 
     @callback
     def _handle_mapped_state_change(self, event) -> None:
@@ -142,9 +139,7 @@ class MappedEntityMixin(Entity):
             )
             return True
         except Exception as err:  # noqa: BLE001 - mapped entity belongs to another integration; any failure must stay contained
-            _LOGGER.warning(
-                "Failed to delegate %s to %s: %s", service, self._mapped_entity, err
-            )
+            _LOGGER.warning("Failed to delegate %s to %s: %s", service, self._mapped_entity, err)
             return False
 
     # =========================================================================

@@ -1,4 +1,5 @@
 """The Odio Remote integration."""
+
 from __future__ import annotations
 
 import logging
@@ -64,9 +65,7 @@ async def _resolve_mac(
     if mac:
         _LOGGER.debug("Resolved MAC for %s: %s", host, mac)
         if mac != entry.data.get("mac"):
-            hass.config_entries.async_update_entry(
-                entry, data={**entry.data, "mac": mac}
-            )
+            hass.config_entries.async_update_entry(entry, data={**entry.data, "mac": mac})
     else:
         mac = entry.data.get("mac")
         if mac:
@@ -87,14 +86,10 @@ def _cache_services(hass: HomeAssistant, entry: OdioConfigEntry, hub: OdioHub) -
     """
     services = [asdict(s.state) for s in hub.services.values()]
     if services != entry.data.get("cached_services"):
-        hass.config_entries.async_update_entry(
-            entry, data={**entry.data, "cached_services": services}
-        )
+        hass.config_entries.async_update_entry(entry, data={**entry.data, "cached_services": services})
 
 
-def _register_sw_version_sync(
-    hass: HomeAssistant, entry: OdioConfigEntry, hub: OdioHub
-) -> None:
+def _register_sw_version_sync(hass: HomeAssistant, entry: OdioConfigEntry, hub: OdioHub) -> None:
     """Keep the device registry's software version in sync with the detector."""
     last_synced: str | None = hub.upgrade.current_version or None
 
@@ -157,9 +152,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OdioConfigEntry) -> bool
     if backends.upgrade:
         _register_sw_version_sync(hass, entry, hub)
     if backends.power:
-        async_register_reboot_required_issue(
-            hass, entry, hub, server_info.hostname or entry.title, startup.power
-        )
+        async_register_reboot_required_issue(hass, entry, hub, server_info.hostname or entry.title, startup.power)
 
     # On SSE (re)connect, re-detect backends: an upgrade can add/remove a
     # backend, which needs a full reload to rebuild entities. The hub resyncs
@@ -187,9 +180,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OdioConfigEntry) -> bool
         await hub.start()
 
     mac = await _resolve_mac(hass, entry, api_url)
-    device_connections: set[tuple[str, str]] = (
-        {(CONNECTION_NETWORK_MAC, mac)} if mac else set()
-    )
+    device_connections: set[tuple[str, str]] = {(CONNECTION_NETWORK_MAC, mac)} if mac else set()
 
     # Build DeviceInfo once — shared by all platforms so every entity stays
     # consistent regardless of which platform registers first. The displayed
@@ -222,9 +213,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OdioConfigEntry) -> bool
     return True
 
 
-async def async_unload_entry(
-    hass: HomeAssistant, entry: OdioConfigEntry
-) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: OdioConfigEntry) -> bool:
     """Unload a config entry — the hub is closed via entry.async_on_unload."""
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 

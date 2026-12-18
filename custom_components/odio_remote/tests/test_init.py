@@ -1,4 +1,5 @@
 """Tests for Odio Remote setup/teardown in __init__.py."""
+
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -57,11 +58,7 @@ def _make_entry(data=None, options=None):
 
 
 def _prepare_hub(hub, connect_error=None):
-    hub.connect = (
-        AsyncMock(side_effect=connect_error)
-        if connect_error
-        else AsyncMock(return_value=hub)
-    )
+    hub.connect = AsyncMock(side_effect=connect_error) if connect_error else AsyncMock(return_value=hub)
     hub.start = AsyncMock()
     hub.close = AsyncMock()
     return hub
@@ -70,14 +67,14 @@ def _prepare_hub(hub, connect_error=None):
 async def _setup(hass, entry, hub):
     """Run async_setup_entry with the hub class and MAC resolution patched."""
     session = MagicMock()
-    with patch(
-        "custom_components.odio_remote.OdioHub", return_value=hub
-    ) as hub_cls, patch(
-        "custom_components.odio_remote.async_get_clientsession", return_value=session
-    ), patch(
-        "custom_components.odio_remote.async_get_mac_from_ip",
-        new_callable=AsyncMock,
-        return_value=None,
+    with (
+        patch("custom_components.odio_remote.OdioHub", return_value=hub) as hub_cls,
+        patch("custom_components.odio_remote.async_get_clientsession", return_value=session),
+        patch(
+            "custom_components.odio_remote.async_get_mac_from_ip",
+            new_callable=AsyncMock,
+            return_value=None,
+        ),
     ):
         result = await async_setup_entry(hass, entry)
     return result, hub_cls, session
@@ -156,7 +153,6 @@ class TestResolveMac:
 
 
 class TestAsyncSetupEntry:
-
     @pytest.mark.asyncio
     async def test_nominal_setup(self):
         hass = _make_hass()
@@ -166,9 +162,7 @@ class TestAsyncSetupEntry:
         result, hub_cls, session = await _setup(hass, entry, hub)
 
         assert result is True
-        hub_cls.assert_called_once_with(
-            TEST_API_URL, session, keepalive=DEFAULT_KEEPALIVE_INTERVAL
-        )
+        hub_cls.assert_called_once_with(TEST_API_URL, session, keepalive=DEFAULT_KEEPALIVE_INTERVAL)
         hub.connect.assert_awaited_once()
         hub.start.assert_not_awaited()
         rd = entry.runtime_data
@@ -178,9 +172,7 @@ class TestAsyncSetupEntry:
         assert rd.service_mappings == {"svc": "media_player.x"}
         assert isinstance(rd.power_capabilities, PowerCapabilities)
         assert rd.device_info["name"] == "Odio Remote (htpc)"
-        hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(
-            entry, PLATFORMS
-        )
+        hass.config_entries.async_forward_entry_setups.assert_awaited_once_with(entry, PLATFORMS)
 
     @pytest.mark.asyncio
     async def test_startup_data_cached_in_entry(self):
@@ -211,37 +203,33 @@ class TestAsyncSetupEntry:
 
 
 class TestRebootRequiredIssue:
-
     @pytest.mark.asyncio
     async def test_registered_with_power_backend(self):
         hass = _make_hass()
         entry = _make_entry()
         hub = _prepare_hub(make_hub())
-        with patch(
-            "custom_components.odio_remote.async_register_reboot_required_issue"
-        ) as register:
+        with patch("custom_components.odio_remote.async_register_reboot_required_issue") as register:
             await _setup(hass, entry, hub)
-        register.assert_called_once_with(
-            hass, entry, hub, "htpc", entry.runtime_data.power_capabilities
-        )
+        register.assert_called_once_with(hass, entry, hub, "htpc", entry.runtime_data.power_capabilities)
 
     @pytest.mark.asyncio
     async def test_not_registered_without_power_backend(self):
         hass = _make_hass()
         entry = _make_entry()
-        hub = _prepare_hub(make_hub(server_info={
-            **MOCK_SERVER_INFO,
-            "backends": {**MOCK_SERVER_INFO["backends"], "power": False},
-        }))
-        with patch(
-            "custom_components.odio_remote.async_register_reboot_required_issue"
-        ) as register:
+        hub = _prepare_hub(
+            make_hub(
+                server_info={
+                    **MOCK_SERVER_INFO,
+                    "backends": {**MOCK_SERVER_INFO["backends"], "power": False},
+                }
+            )
+        )
+        with patch("custom_components.odio_remote.async_register_reboot_required_issue") as register:
             await _setup(hass, entry, hub)
         register.assert_not_called()
 
 
 class TestDegradedStartup:
-
     @pytest.mark.asyncio
     async def test_falls_back_to_cache_and_starts_stream(self):
         hass = _make_hass()
@@ -264,11 +252,7 @@ class TestDegradedStartup:
         entry = _make_entry(data={"server_info": MOCK_SERVER_INFO})
         hub = _prepare_hub(make_hub(connected=False), connect_error=OdioConnectionError("down"))
         listeners_at_start = []
-        hub.start = AsyncMock(
-            side_effect=lambda: listeners_at_start.append(
-                len(hub._stream._connection_listeners)
-            )
-        )
+        hub.start = AsyncMock(side_effect=lambda: listeners_at_start.append(len(hub._stream._connection_listeners)))
 
         await _setup(hass, entry, hub)
 
@@ -307,7 +291,6 @@ class TestDegradedStartup:
 
 
 class TestConnectionChange:
-
     async def _setup_connected(self, hass, entry):
         hub = _prepare_hub(make_hub(services=MOCK_SERVICES))
         await _setup(hass, entry, hub)
@@ -383,7 +366,6 @@ class TestConnectionChange:
 
 
 class TestSwVersionSync:
-
     async def _setup_with_upgrade(self, hass, entry, current="1.0.0"):
         hub = _prepare_hub(
             make_hub(
@@ -449,7 +431,6 @@ class TestSwVersionSync:
 
 
 class TestAsyncUnload:
-
     @pytest.mark.asyncio
     async def test_unload_unloads_platforms(self):
         hass = _make_hass()
@@ -458,9 +439,7 @@ class TestAsyncUnload:
         result = await async_unload_entry(hass, entry)
 
         assert result is True
-        hass.config_entries.async_unload_platforms.assert_awaited_once_with(
-            entry, PLATFORMS
-        )
+        hass.config_entries.async_unload_platforms.assert_awaited_once_with(entry, PLATFORMS)
 
     @pytest.mark.asyncio
     async def test_setup_registers_hub_close_for_unload(self):
@@ -470,31 +449,23 @@ class TestAsyncUnload:
 
         await _setup(hass, entry, hub)
 
-        assert any(
-            c.args == (hub.close,) for c in entry.async_on_unload.call_args_list
-        )
+        assert any(c.args == (hub.close,) for c in entry.async_on_unload.call_args_list)
 
     @pytest.mark.asyncio
     async def test_hub_close_registered_before_fallible_setup_steps(self):
         hass = _make_hass()
         entry = _make_entry()
         hub = _prepare_hub(make_hub())
-        hass.config_entries.async_forward_entry_setups = AsyncMock(
-            side_effect=RuntimeError("platform boom")
-        )
+        hass.config_entries.async_forward_entry_setups = AsyncMock(side_effect=RuntimeError("platform boom"))
 
         with pytest.raises(RuntimeError):
             await _setup(hass, entry, hub)
 
-        assert any(
-            c.args == (hub.close,) for c in entry.async_on_unload.call_args_list
-        )
+        assert any(c.args == (hub.close,) for c in entry.async_on_unload.call_args_list)
 
     @pytest.mark.asyncio
     async def test_remove_device_returns_true(self):
-        result = await async_remove_config_entry_device(
-            MagicMock(), MagicMock(), MagicMock()
-        )
+        result = await async_remove_config_entry_device(MagicMock(), MagicMock(), MagicMock())
         assert result is True
 
 

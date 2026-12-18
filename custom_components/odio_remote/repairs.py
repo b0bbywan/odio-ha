@@ -1,4 +1,5 @@
 """Repair issues for Odio Remote: pending reboot, fixed by rebooting the node."""
+
 from __future__ import annotations
 
 import logging
@@ -85,9 +86,7 @@ def async_register_reboot_required_issue(
             async_sync_reboot_required_issue(hass, entry, hostname, hub.power.capabilities)
 
     entry.async_on_unload(hub.power.on_change(_on_power_change))
-    entry.async_on_unload(
-        lambda: ir.async_delete_issue(hass, DOMAIN, reboot_required_issue_id(entry.entry_id))
-    )
+    entry.async_on_unload(lambda: ir.async_delete_issue(hass, DOMAIN, reboot_required_issue_id(entry.entry_id)))
 
 
 class RebootRequiredRepairFlow(RepairsFlow):

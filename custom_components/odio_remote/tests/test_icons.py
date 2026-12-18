@@ -1,4 +1,5 @@
 """icons.json stays in sync with the entities' translation keys."""
+
 from __future__ import annotations
 
 import json

@@ -1,4 +1,5 @@
 """Tests for Odio Remote helpers."""
+
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -129,6 +130,7 @@ class TestApiCommand:
     @pytest.mark.asyncio
     async def test_returns_result_on_success(self):
         """Successful calls return the function result unchanged."""
+
         @api_command
         async def action():
             return "ok"
@@ -138,6 +140,7 @@ class TestApiCommand:
     @pytest.mark.asyncio
     async def test_reraises_homeassistant_error(self):
         """Existing HomeAssistantError passes through unchanged."""
+
         @api_command
         async def action():
             raise HomeAssistantError("already ha")
@@ -148,6 +151,7 @@ class TestApiCommand:
     @pytest.mark.asyncio
     async def test_converts_odio_connection_error(self):
         """OdioConnectionError is re-raised as HomeAssistantError."""
+
         @api_command
         async def action():
             raise OdioConnectionError("unreachable")
@@ -160,6 +164,7 @@ class TestApiCommand:
     @pytest.mark.asyncio
     async def test_converts_odio_timeout_error(self):
         """OdioTimeoutError is re-raised as HomeAssistantError."""
+
         @api_command
         async def action():
             raise OdioTimeoutError("timed out")
@@ -172,6 +177,7 @@ class TestApiCommand:
     @pytest.mark.asyncio
     async def test_converts_odio_api_error(self):
         """OdioApiError is re-raised as HomeAssistantError."""
+
         @api_command
         async def action():
             raise OdioApiError(500, "bad response")
@@ -184,6 +190,7 @@ class TestApiCommand:
     @pytest.mark.asyncio
     async def test_lets_programming_errors_bubble(self):
         """TypeError and other bugs are not caught — they bubble naturally."""
+
         @api_command
         async def action():
             raise TypeError("this is a bug")
