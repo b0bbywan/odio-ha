@@ -306,8 +306,12 @@ async def async_setup_entry(
 # =============================================================================
 
 
-class OdioReceiverMediaPlayer(OdioEntity, MediaPlayerEntity):
-    """Representation of the main Odio Remote receiver (the Odio instance)."""
+class OdioReceiverMediaPlayer(PlayerControlMixin, OdioEntity, MediaPlayerEntity):
+    """Representation of the main Odio Remote receiver (the Odio instance).
+
+    Mirrors the active MPRIS player (metadata and transport); volume, mute and
+    source stay those of the instance.
+    """
 
     _attr_name = None
     _attr_device_class = MediaPlayerDeviceClass.RECEIVER
@@ -316,7 +320,53 @@ class OdioReceiverMediaPlayer(OdioEntity, MediaPlayerEntity):
     def __init__(self, ctx: _MediaPlayerContext) -> None:
         """Initialize the receiver."""
         super().__init__(ctx.hub, ctx.entry_id, ctx.device_info)
+        self._ctx = ctx
         self._backends = ctx.backends
+        # Bus names of the playing players, in the order they started.
+        self._playing: list[str] = []
+        # Last player to have been active; kept once paused so it can be resumed.
+        self._active_bus_name: str | None = None
+        self._track_active_player()
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe, then catch up on what changed since __init__."""
+        await super().async_added_to_hass()
+        self._track_active_player()
+
+    @callback
+    def _handle_hub_change(self, change: str, obj: Any) -> None:
+        if isinstance(obj, Player):
+            self._track_active_player()
+        super()._handle_hub_change(change, obj)
+
+    def _track_active_player(self) -> None:
+        """Elect the most recently started player among those playing."""
+        if not self._backends.mpris:
+            return
+        playing = [player.bus_name for player in self._hub.players.playing]
+        self._playing = [name for name in self._playing if name in playing]
+        self._playing += [name for name in playing if name not in self._playing]
+        if self._playing:
+            self._active_bus_name = self._playing[-1]
+
+    def _player(self) -> Player | None:
+        """Return the active player: playing, or paused with nothing else playing."""
+        if not self._hub.connected or self._active_bus_name is None:
+            return None
+        player = self._hub.players.get(self._active_bus_name)
+        if player is None or player.is_playing:
+            return player
+        # Only remote clients count as "something else": local sources have their
+        # own MPRIS player, and a paused one may keep its stream uncorked.
+        if player.playback_status != "Paused" or self._is_remote_client_playing():
+            return None
+        return player
+
+    def _is_remote_client_playing(self) -> bool:
+        return self._backends.pulseaudio and any(
+            not client.corked and _is_remote_client(self._ctx, client.state)
+            for client in self._hub.audio.clients.values()
+        )
 
     def _change_sources(self) -> tuple:
         sources = []
@@ -337,12 +387,13 @@ class OdioReceiverMediaPlayer(OdioEntity, MediaPlayerEntity):
         if not self._hub.connected:
             return MediaPlayerState.OFF
 
+        player = self._player()
+        if player is not None:
+            return MediaPlayerState.PLAYING if player.is_playing else MediaPlayerState.PAUSED
+
         if self._backends.pulseaudio and any(
             not client.corked for client in self._hub.audio.clients.values()
         ):
-            return MediaPlayerState.PLAYING
-
-        if self._backends.mpris and self._hub.players.playing:
             return MediaPlayerState.PLAYING
 
         return MediaPlayerState.IDLE
@@ -350,7 +401,7 @@ class OdioReceiverMediaPlayer(OdioEntity, MediaPlayerEntity):
     @property
     def supported_features(self) -> MediaPlayerEntityFeature:
         """Flag media player features that are supported."""
-        features = MediaPlayerEntityFeature(0)
+        features = self._transport_features()
         if self._backends.pulseaudio:
             features |= (
                 MediaPlayerEntityFeature.VOLUME_SET
@@ -358,6 +409,12 @@ class OdioReceiverMediaPlayer(OdioEntity, MediaPlayerEntity):
                 | MediaPlayerEntityFeature.SELECT_SOURCE
             )
         return features
+
+    @property
+    def app_name(self) -> str | None:
+        """Name of the active player."""
+        player = self._player()
+        return player.identity or None if player is not None else None
 
     @property
     def volume_level(self) -> float | None:

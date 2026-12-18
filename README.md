@@ -51,7 +51,7 @@ All state is pushed by the server via **Server-Sent Events** — no polling afte
 - Configurable server-side keepalive interval (default 30s, range 10–120s)
 
 ### Audio (PulseAudio / PipeWire backend)
-- Main receiver `media_player` with global volume/mute
+- Main receiver `media_player` with global volume/mute; with the MPRIS backend it also shows and controls the active player
 - **Audio output selection** via source list on the receiver. Unlike traditional media players, Odio has no exclusive source concept: all sources can be active simultaneously. The source list is used to select the **default audio output**, not to switch between inputs.
 - Default output sensor with full output attributes
 - Remote audio client entities (PipeWire tunnels from other machines)
@@ -172,7 +172,7 @@ All grouped under one device: **”Odio Remote (hostname)”**.
 ### Always present
 | Entity | Description |
 |--------|-------------|
-| `media_player.odio_remote_[hostname]` | Main hub — state: `playing` / `idle` / `off` (disconnected). Global volume/mute and audio output selection when audio backend enabled. |
+| `media_player.odio_remote_[hostname]` | Main hub — state: `playing` / `paused` / `idle` / `off` (disconnected). Global volume/mute and audio output selection when audio backend enabled. With the MPRIS backend, shows the last started player (title, artist, cover…) and controls its playback; it stays there while paused, unless a remote audio client is playing. |
 | `binary_sensor.odio_remote_[hostname]_connection_status` | SSE stream connected (diagnostic) |
 
 ### Audio backend (PulseAudio / PipeWire)
