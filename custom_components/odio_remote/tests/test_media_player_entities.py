@@ -121,8 +121,21 @@ class TestReceiverEntity:
         entity, _ = self._make_receiver(clients=[], connected=False)
         assert entity.state == MediaPlayerState.OFF
 
-    def test_state_off_when_no_pulseaudio_backend(self):
+    def test_state_idle_without_audio_backends(self):
+        # OFF means disconnected, not "no audio backend".
         entity, _ = self._make_receiver(backends=Backends())
+        assert entity.state == MediaPlayerState.IDLE
+
+    def test_state_playing_from_mpris_without_pulseaudio_backend(self):
+        entity, _ = self._make_receiver(
+            players=[MOCK_PLAYERS[0]], backends=Backends(mpris=True)
+        )
+        assert entity.state == MediaPlayerState.PLAYING
+
+    def test_state_off_when_disconnected_without_pulseaudio_backend(self):
+        entity, _ = self._make_receiver(
+            players=[MOCK_PLAYERS[0]], backends=Backends(mpris=True), connected=False
+        )
         assert entity.state == MediaPlayerState.OFF
 
     def test_state_idle_no_active_clients(self):
