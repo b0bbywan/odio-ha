@@ -1,4 +1,5 @@
 """Button platform for Odio Remote (power off / reboot / Bluetooth pairing)."""
+
 from __future__ import annotations
 
 import logging

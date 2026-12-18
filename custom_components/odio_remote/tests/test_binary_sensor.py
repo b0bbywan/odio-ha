@@ -1,4 +1,5 @@
 """Tests for Odio Remote binary_sensor platform."""
+
 from unittest.mock import MagicMock
 
 from homeassistant.helpers.entity import EntityCategory
@@ -47,8 +48,8 @@ def _make_entry(hub, *, bluetooth=True, power=True):
 # ConnectionStatusSensor
 # ---------------------------------------------------------------------------
 
-class TestConnectionStatusSensor:
 
+class TestConnectionStatusSensor:
     def _make_sensor(self, connected=True):
         hub = make_hub(connected=connected)
         return ConnectionStatusSensor(hub, ENTRY_ID, MOCK_DEVICE_INFO), hub
@@ -92,13 +93,13 @@ class TestConnectionStatusSensor:
 # OdioBluetoothPairingActiveSensor — construction
 # ---------------------------------------------------------------------------
 
+
 def _make_pairing_sensor(status=None, connected=True):
     hub = make_hub(bluetooth=status, connected=connected)
     return OdioBluetoothPairingActiveSensor(hub, ENTRY_ID, MOCK_DEVICE_INFO), hub
 
 
 class TestOdioBluetoothPairingActiveSensorConstruction:
-
     def test_unique_id(self):
         assert _make_pairing_sensor()[0].unique_id == f"{ENTRY_ID}_bluetooth_pairing_active"
 
@@ -113,6 +114,7 @@ class TestOdioBluetoothPairingActiveSensorConstruction:
 
     def test_device_info_set(self):
         from custom_components.odio_remote.const import DOMAIN
+
         assert (DOMAIN, ENTRY_ID) in _make_pairing_sensor()[0].device_info["identifiers"]
 
 
@@ -120,8 +122,8 @@ class TestOdioBluetoothPairingActiveSensorConstruction:
 # OdioBluetoothPairingActiveSensor — is_on
 # ---------------------------------------------------------------------------
 
-class TestOdioBluetoothPairingActiveSensorIsOn:
 
+class TestOdioBluetoothPairingActiveSensorIsOn:
     def test_is_off_when_not_pairing(self):
         assert _make_pairing_sensor(MOCK_BLUETOOTH_STATUS)[0].is_on is False
 
@@ -152,8 +154,8 @@ class TestOdioBluetoothPairingActiveSensorIsOn:
 # async_setup_entry
 # ---------------------------------------------------------------------------
 
-class TestBinarySensorSetupEntry:
 
+class TestBinarySensorSetupEntry:
     async def test_connectivity_sensor_always_created(self):
         entry = _make_entry(make_hub(), bluetooth=False)
         added = []
@@ -195,6 +197,7 @@ class TestBinarySensorSetupEntry:
 # OdioRebootRequiredSensor
 # ---------------------------------------------------------------------------
 
+
 def _make_reboot_sensor(caps=None, connected=True):
     hub = make_hub(connected=connected)
     if caps is not None:
@@ -203,7 +206,6 @@ def _make_reboot_sensor(caps=None, connected=True):
 
 
 class TestOdioRebootRequiredSensor:
-
     def test_unique_id(self):
         assert _make_reboot_sensor()[0].unique_id == f"{ENTRY_ID}_reboot_required"
 
@@ -230,9 +232,7 @@ class TestOdioRebootRequiredSensor:
             {"reboot": True, "reboot_required": True, "reboot_required_by": ["linux-image-rpi-v8", "libc6"]}
         )
         assert sensor.is_on is True
-        assert sensor.extra_state_attributes == {
-            "reboot_required_by": ["linux-image-rpi-v8", "libc6"]
-        }
+        assert sensor.extra_state_attributes == {"reboot_required_by": ["linux-image-rpi-v8", "libc6"]}
 
     async def test_power_event_writes_state(self):
         sensor, hub = _make_reboot_sensor({"reboot": True})

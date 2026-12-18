@@ -1,4 +1,5 @@
 """Tests for MappedEntityMixin."""
+
 from unittest.mock import AsyncMock, Mock
 
 from homeassistant.components.media_player import (
@@ -56,7 +57,6 @@ def _make_client():
 
 
 class TestMappedEntity:
-
     def test_returns_mapped_id(self):
         entity = _make_entity("user/mpd.service", "media_player.mpd")
         assert entity._mapped_entity == "media_player.mpd"
@@ -72,7 +72,6 @@ class TestMappedEntity:
 
 
 class TestMappedAttributes:
-
     def test_returns_attribute(self):
         state = _make_state(media_title="Song", media_artist="Artist")
         entity = _make_entity("k", "media_player.x", state_obj=state)
@@ -104,7 +103,6 @@ class TestMappedAttributes:
 
 
 class TestGetSupportedFeatures:
-
     def test_returns_base_when_no_mapped(self):
         entity = _make_entity()
         base = MediaPlayerEntityFeature.TURN_ON | MediaPlayerEntityFeature.TURN_OFF
@@ -163,15 +161,16 @@ class TestGetSupportedFeatures:
 
 
 class TestDelegateToHass:
-
     async def test_success(self):
         entity = _make_entity("k", "media_player.x")
         entity.hass.services.async_call = AsyncMock()
         result = await entity._delegate_to_hass("media_play")
         assert result is True
         entity.hass.services.async_call.assert_called_once_with(
-            "media_player", "media_play",
-            {"entity_id": "media_player.x"}, blocking=True,
+            "media_player",
+            "media_play",
+            {"entity_id": "media_player.x"},
+            blocking=True,
         )
 
     async def test_with_extra_data(self):
@@ -180,8 +179,10 @@ class TestDelegateToHass:
         result = await entity._delegate_to_hass("volume_set", {"volume_level": 0.7})
         assert result is True
         entity.hass.services.async_call.assert_called_once_with(
-            "media_player", "volume_set",
-            {"entity_id": "media_player.x", "volume_level": 0.7}, blocking=True,
+            "media_player",
+            "volume_set",
+            {"entity_id": "media_player.x", "volume_level": 0.7},
+            blocking=True,
         )
 
     async def test_failure(self):
@@ -216,7 +217,6 @@ class TestDelegateToHass:
 
 
 class TestMapStateFromEntity:
-
     def test_playing(self):
         state = _make_state("playing")
         entity = _make_entity("k", "media_player.x", state_obj=state)
@@ -271,7 +271,6 @@ class TestMapStateFromEntity:
 
 
 class TestDelegatedMediaProperties:
-
     def _entity_with_attrs(self, **attrs):
         state = _make_state(**attrs)
         return _make_entity("k", "media_player.x", state_obj=state)
@@ -356,7 +355,6 @@ class TestDelegatedMediaProperties:
 
 
 class TestDelegatedMediaActions:
-
     async def test_async_media_play(self):
         entity = _make_entity("k", "media_player.x")
         entity.hass.services.async_call = AsyncMock()
@@ -392,8 +390,10 @@ class TestDelegatedMediaActions:
         entity.hass.services.async_call = AsyncMock()
         await entity.async_media_seek(30.0)
         entity.hass.services.async_call.assert_called_once_with(
-            "media_player", "media_seek",
-            {"entity_id": "media_player.x", "seek_position": 30.0}, blocking=True,
+            "media_player",
+            "media_seek",
+            {"entity_id": "media_player.x", "seek_position": 30.0},
+            blocking=True,
         )
 
     async def test_async_set_shuffle(self):
@@ -401,8 +401,10 @@ class TestDelegatedMediaActions:
         entity.hass.services.async_call = AsyncMock()
         await entity.async_set_shuffle(True)
         entity.hass.services.async_call.assert_called_once_with(
-            "media_player", "shuffle_set",
-            {"entity_id": "media_player.x", "shuffle": True}, blocking=True,
+            "media_player",
+            "shuffle_set",
+            {"entity_id": "media_player.x", "shuffle": True},
+            blocking=True,
         )
 
     async def test_async_set_repeat(self):
@@ -410,8 +412,10 @@ class TestDelegatedMediaActions:
         entity.hass.services.async_call = AsyncMock()
         await entity.async_set_repeat(RepeatMode.ALL)
         entity.hass.services.async_call.assert_called_once_with(
-            "media_player", "repeat_set",
-            {"entity_id": "media_player.x", "repeat": RepeatMode.ALL}, blocking=True,
+            "media_player",
+            "repeat_set",
+            {"entity_id": "media_player.x", "repeat": RepeatMode.ALL},
+            blocking=True,
         )
 
     async def test_async_select_source(self):
@@ -419,8 +423,10 @@ class TestDelegatedMediaActions:
         entity.hass.services.async_call = AsyncMock()
         await entity.async_select_source("Radio")
         entity.hass.services.async_call.assert_called_once_with(
-            "media_player", "select_source",
-            {"entity_id": "media_player.x", "source": "Radio"}, blocking=True,
+            "media_player",
+            "select_source",
+            {"entity_id": "media_player.x", "source": "Radio"},
+            blocking=True,
         )
 
 
@@ -430,7 +436,6 @@ class TestDelegatedMediaActions:
 
 
 class TestControlWithFallback:
-
     async def test_delegates_first_when_mapped(self):
         entity = _make_entity("k", "media_player.x")
         entity.hass.services.async_call = AsyncMock()
@@ -477,6 +482,7 @@ class TestMappingKeyFunctions:
 
     def test_get_service_keys(self):
         from custom_components.odio_remote.config_flow_helpers import get_service_keys
+
         service = ServiceState.from_dict({"scope": "user", "name": "mpd.service"})
         form_key, mapping_key = get_service_keys(service)
         assert form_key == "user_mpd.service"
@@ -484,6 +490,7 @@ class TestMappingKeyFunctions:
 
     def test_get_client_keys(self):
         from custom_components.odio_remote.config_flow_helpers import get_client_keys
+
         client = AudioClientState.from_dict({"name": "Tunnel for bobby@bobby-desktop"})
         form_key, mapping_key = get_client_keys(client)
         assert form_key == "client_tunnel_for_bobby_bobby_desktop"
@@ -491,6 +498,7 @@ class TestMappingKeyFunctions:
 
     def test_get_client_keys_special_chars(self):
         from custom_components.odio_remote.config_flow_helpers import get_client_keys
+
         client = AudioClientState.from_dict({"name": "Test!@#$%Client-123"})
         form_key, mapping_key = get_client_keys(client)
         assert form_key == "client_test_client_123"
@@ -498,6 +506,7 @@ class TestMappingKeyFunctions:
 
     def test_get_client_keys_empty_name(self):
         from custom_components.odio_remote.config_flow_helpers import get_client_keys
+
         client = AudioClientState.from_dict({"name": ""})
         form_key, mapping_key = get_client_keys(client)
         assert form_key == ""

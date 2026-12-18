@@ -1,4 +1,5 @@
 """Tests for Odio Remote sensor platform."""
+
 from unittest.mock import MagicMock
 
 from pyodio import PowerCapabilities, ServerInfo
@@ -39,10 +40,12 @@ def _make_entry(hub, *, pulseaudio=True, bluetooth=True):
     entry.runtime_data = OdioRemoteRuntimeData(
         hub=hub,
         device_info=MOCK_DEVICE_INFO,
-        server_info=ServerInfo.from_dict({
-            **MOCK_SERVER_INFO,
-            "backends": {**MOCK_SERVER_INFO["backends"], "pulseaudio": pulseaudio, "bluetooth": bluetooth},
-        }),
+        server_info=ServerInfo.from_dict(
+            {
+                **MOCK_SERVER_INFO,
+                "backends": {**MOCK_SERVER_INFO["backends"], "pulseaudio": pulseaudio, "bluetooth": bluetooth},
+            }
+        ),
         service_mappings={},
         power_capabilities=PowerCapabilities(power_off=True, reboot=True),
     )
@@ -53,8 +56,8 @@ def _make_entry(hub, *, pulseaudio=True, bluetooth=True):
 # OdioDefaultOutputSensor — construction
 # ---------------------------------------------------------------------------
 
-class TestOdioDefaultOutputSensorConstruction:
 
+class TestOdioDefaultOutputSensorConstruction:
     def test_unique_id(self):
         assert _make_output_sensor().unique_id == f"{ENTRY_ID}_default_output"
 
@@ -66,6 +69,7 @@ class TestOdioDefaultOutputSensorConstruction:
 
     def test_device_info_set(self):
         from custom_components.odio_remote.const import DOMAIN
+
         assert (DOMAIN, ENTRY_ID) in _make_output_sensor().device_info["identifiers"]
 
 
@@ -73,8 +77,8 @@ class TestOdioDefaultOutputSensorConstruction:
 # OdioDefaultOutputSensor — native_value
 # ---------------------------------------------------------------------------
 
-class TestOdioDefaultOutputSensorValue:
 
+class TestOdioDefaultOutputSensorValue:
     def test_returns_default_output_description(self):
         # id=78 is the default output in MOCK_OUTPUTS
         assert _make_output_sensor(MOCK_OUTPUTS).native_value == "Audio interne Stéréo on pi@rasponkyold"
@@ -105,8 +109,8 @@ class TestOdioDefaultOutputSensorValue:
 # OdioDefaultOutputSensor — extra_state_attributes
 # ---------------------------------------------------------------------------
 
-class TestOdioDefaultOutputSensorAttributes:
 
+class TestOdioDefaultOutputSensorAttributes:
     def test_returns_output_attributes(self):
         attrs = _make_output_sensor(MOCK_OUTPUTS).extra_state_attributes
         assert attrs["id"] == 78
@@ -135,8 +139,8 @@ class TestOdioDefaultOutputSensorAttributes:
 # OdioBluetoothConnectedDeviceSensor — construction
 # ---------------------------------------------------------------------------
 
-class TestOdioBluetoothConnectedDeviceSensorConstruction:
 
+class TestOdioBluetoothConnectedDeviceSensorConstruction:
     def test_unique_id(self):
         assert _make_bt_sensor().unique_id == f"{ENTRY_ID}_bluetooth_connected_device"
 
@@ -148,6 +152,7 @@ class TestOdioBluetoothConnectedDeviceSensorConstruction:
 
     def test_device_info_set(self):
         from custom_components.odio_remote.const import DOMAIN
+
         assert (DOMAIN, ENTRY_ID) in _make_bt_sensor().device_info["identifiers"]
 
 
@@ -155,15 +160,18 @@ class TestOdioBluetoothConnectedDeviceSensorConstruction:
 # OdioBluetoothConnectedDeviceSensor — native_value
 # ---------------------------------------------------------------------------
 
-class TestOdioBluetoothConnectedDeviceSensorValue:
 
+class TestOdioBluetoothConnectedDeviceSensorValue:
     def test_returns_connected_device_name(self):
         assert _make_bt_sensor(MOCK_BLUETOOTH_STATUS).native_value == "Pixel 6a"
 
     def test_returns_none_when_no_connected_device(self):
-        status = {**MOCK_BLUETOOTH_STATUS, "known_devices": [
-            {"address": "AA:BB:CC:DD:EE:FF", "name": "Old Device", "trusted": True, "connected": False}
-        ]}
+        status = {
+            **MOCK_BLUETOOTH_STATUS,
+            "known_devices": [
+                {"address": "AA:BB:CC:DD:EE:FF", "name": "Old Device", "trusted": True, "connected": False}
+            ],
+        }
         assert _make_bt_sensor(status).native_value == "none"
 
     def test_returns_none_when_known_devices_empty(self):
@@ -174,11 +182,14 @@ class TestOdioBluetoothConnectedDeviceSensorValue:
         assert _make_bt_sensor(None).native_value == "none"
 
     def test_returns_first_connected_when_multiple(self):
-        status = {**MOCK_BLUETOOTH_STATUS, "known_devices": [
-            {"address": "AA:BB:CC:DD:EE:FF", "name": "Device A", "trusted": True, "connected": False},
-            {"address": "11:22:33:44:55:66", "name": "Device B", "trusted": True, "connected": True},
-            {"address": "77:88:99:AA:BB:CC", "name": "Device C", "trusted": True, "connected": True},
-        ]}
+        status = {
+            **MOCK_BLUETOOTH_STATUS,
+            "known_devices": [
+                {"address": "AA:BB:CC:DD:EE:FF", "name": "Device A", "trusted": True, "connected": False},
+                {"address": "11:22:33:44:55:66", "name": "Device B", "trusted": True, "connected": True},
+                {"address": "77:88:99:AA:BB:CC", "name": "Device C", "trusted": True, "connected": True},
+            ],
+        }
         assert _make_bt_sensor(status).native_value == "Device B"
 
 
@@ -186,8 +197,8 @@ class TestOdioBluetoothConnectedDeviceSensorValue:
 # async_setup_entry
 # ---------------------------------------------------------------------------
 
-class TestSensorSetupEntry:
 
+class TestSensorSetupEntry:
     async def test_bt_sensor_created_when_bt_backend_enabled(self):
         entry = _make_entry(make_hub(bluetooth=MOCK_BLUETOOTH_STATUS), pulseaudio=False)
         added = []

@@ -1,4 +1,5 @@
 """Tests for Odio Remote switch platform."""
+
 from unittest.mock import MagicMock
 
 from homeassistant.const import EntityCategory
@@ -31,6 +32,7 @@ ENTRY_ID = "test_entry_id"
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _backends(**overrides):
     return {**MOCK_SERVER_INFO, "backends": {**MOCK_SERVER_INFO["backends"], **overrides}}
@@ -66,8 +68,8 @@ async def _setup(entry):
 # OdioServiceSwitch — construction
 # ---------------------------------------------------------------------------
 
-class TestOdioServiceSwitchConstruction:
 
+class TestOdioServiceSwitchConstruction:
     def test_unique_id(self):
         assert _make_switch(MOCK_SERVICES[0]).unique_id == "test_entry_id_switch_user_mpd.service"
 
@@ -89,8 +91,8 @@ class TestOdioServiceSwitchConstruction:
 # OdioServiceSwitch — is_on
 # ---------------------------------------------------------------------------
 
-class TestOdioServiceSwitchIsOn:
 
+class TestOdioServiceSwitchIsOn:
     def test_is_on_when_running(self):
         assert _make_switch(MOCK_SERVICES[0]).is_on is True
 
@@ -116,8 +118,8 @@ class TestOdioServiceSwitchIsOn:
 # OdioServiceSwitch — lifecycle
 # ---------------------------------------------------------------------------
 
-class TestOdioServiceSwitchLifecycle:
 
+class TestOdioServiceSwitchLifecycle:
     async def test_relevant_service_event_writes_state(self):
         hub = make_hub(services=MOCK_SERVICES)
         entity = _make_switch(MOCK_SERVICES[0], hub=hub)
@@ -160,8 +162,8 @@ class TestOdioServiceSwitchLifecycle:
 # OdioServiceSwitch — available
 # ---------------------------------------------------------------------------
 
-class TestOdioServiceSwitchAvailable:
 
+class TestOdioServiceSwitchAvailable:
     def test_available_when_connected_and_known(self):
         assert _make_switch(MOCK_SERVICES[0]).available is True
 
@@ -177,8 +179,8 @@ class TestOdioServiceSwitchAvailable:
 # OdioServiceSwitch — actions
 # ---------------------------------------------------------------------------
 
-class TestOdioServiceSwitchActions:
 
+class TestOdioServiceSwitchActions:
     async def test_turn_on_calls_start(self):
         hub = make_hub(services=MOCK_SERVICES)
         entity = _make_switch(MOCK_SERVICES[1], hub=hub)
@@ -196,8 +198,8 @@ class TestOdioServiceSwitchActions:
 # async_setup_entry — service switches
 # ---------------------------------------------------------------------------
 
-class TestOdioSwitchSetupEntry:
 
+class TestOdioSwitchSetupEntry:
     async def test_creates_user_scope_entities(self):
         entry = _make_entry(make_hub(services=MOCK_ALL_SERVICES), server_info=_backends(bluetooth=False))
         added = await _setup(entry)
@@ -257,10 +259,14 @@ class TestOdioSwitchSetupEntry:
         entry = _make_entry(hub, server_info=_backends(bluetooth=False))
         added = await _setup(entry)
 
-        push_event(hub, "service.updated", [
-            {"name": "system.service", "scope": "system", "exists": True},
-            {"name": "ghost.service", "scope": "user", "exists": False},
-        ])
+        push_event(
+            hub,
+            "service.updated",
+            [
+                {"name": "system.service", "scope": "system", "exists": True},
+                {"name": "ghost.service", "scope": "user", "exists": False},
+            ],
+        )
 
         assert added == []
 
@@ -274,6 +280,7 @@ class TestOdioSwitchSetupEntry:
 # OdioBluetoothSwitch
 # ---------------------------------------------------------------------------
 
+
 def _make_bt_switch(status=MOCK_BLUETOOTH_STATUS, connected=True, hub=None):
     if hub is None:
         hub = make_hub(bluetooth=status, connected=connected)
@@ -281,7 +288,6 @@ def _make_bt_switch(status=MOCK_BLUETOOTH_STATUS, connected=True, hub=None):
 
 
 class TestOdioBluetoothSwitchConstruction:
-
     def test_unique_id(self):
         assert _make_bt_switch()[0].unique_id == "test_entry_id_bluetooth_power"
 
@@ -293,11 +299,11 @@ class TestOdioBluetoothSwitchConstruction:
 
     def test_device_info_set(self):
         from custom_components.odio_remote.const import DOMAIN
+
         assert (DOMAIN, ENTRY_ID) in _make_bt_switch()[0].device_info["identifiers"]
 
 
 class TestOdioBluetoothSwitchCategory:
-
     def test_translation_key_drives_icon(self):
         assert _make_bt_switch()[0].translation_key == "bluetooth_power"
 
@@ -306,7 +312,6 @@ class TestOdioBluetoothSwitchCategory:
 
 
 class TestOdioBluetoothSwitchIsOn:
-
     def test_is_on_when_powered(self):
         assert _make_bt_switch()[0].is_on is True
 
@@ -319,7 +324,6 @@ class TestOdioBluetoothSwitchIsOn:
 
 
 class TestOdioBluetoothSwitchAvailable:
-
     def test_available_when_all_ok(self):
         assert _make_bt_switch()[0].available is True
 
@@ -331,7 +335,6 @@ class TestOdioBluetoothSwitchAvailable:
 
 
 class TestOdioBluetoothSwitchActions:
-
     async def test_turn_on_calls_power_up(self):
         switch, hub = _make_bt_switch()
         await switch.async_turn_on()
@@ -344,7 +347,6 @@ class TestOdioBluetoothSwitchActions:
 
 
 class TestOdioBluetoothSwitchLifecycle:
-
     async def test_bluetooth_event_writes_state(self):
         switch, hub = _make_bt_switch()
         switch.hass = MagicMock()
@@ -359,7 +361,6 @@ class TestOdioBluetoothSwitchLifecycle:
 
 
 class TestOdioBluetoothSwitchSetupEntry:
-
     async def test_creates_bt_switch_when_backend_enabled(self):
         entry = _make_entry(make_hub(bluetooth=MOCK_BLUETOOTH_STATUS), server_info=_backends(systemd=False))
         added = await _setup(entry)
@@ -375,13 +376,13 @@ class TestOdioBluetoothSwitchSetupEntry:
 # OdioBluetoothScanSwitch
 # ---------------------------------------------------------------------------
 
+
 def _make_scan_switch(status=MOCK_BLUETOOTH_STATUS, connected=True):
     hub = make_hub(bluetooth=status, connected=connected)
     return OdioBluetoothScanSwitch(hub, ENTRY_ID, MOCK_DEVICE_INFO), hub
 
 
 class TestOdioBluetoothScanSwitch:
-
     def test_unique_id(self):
         assert _make_scan_switch()[0].unique_id == "test_entry_id_bluetooth_scan"
 
@@ -422,14 +423,12 @@ class TestOdioBluetoothScanSwitch:
 _BT_ADDR = "AA:BB:CC:DD:EE:FF"
 
 
-def _make_device_switch(status=MOCK_BLUETOOTH_STATUS, connected=True,
-                        address=_BT_ADDR, name="Pixel 6a"):
+def _make_device_switch(status=MOCK_BLUETOOTH_STATUS, connected=True, address=_BT_ADDR, name="Pixel 6a"):
     hub = make_hub(bluetooth=status, connected=connected)
     return OdioBluetoothDeviceSwitch(hub, ENTRY_ID, MOCK_DEVICE_INFO, address, name), hub
 
 
 class TestOdioBluetoothDeviceSwitch:
-
     def test_unique_id_includes_address(self):
         assert _make_device_switch()[0].unique_id == f"test_entry_id_bluetooth_device_{_BT_ADDR}"
 
@@ -485,7 +484,6 @@ class TestOdioBluetoothDeviceSwitch:
 
 
 class TestBluetoothDeviceSwitchSetup:
-
     async def test_creates_scan_and_device_switches(self):
         entry = _make_entry(make_hub(bluetooth=MOCK_BLUETOOTH_STATUS), server_info=_backends(systemd=False))
         added = await _setup(entry)
@@ -544,7 +542,6 @@ def _make_processing_switch(name="mono", hub=None):
 
 
 class TestOdioProcessingSwitch:
-
     def test_unique_id(self):
         assert _make_processing_switch()[0].unique_id == f"{ENTRY_ID}_audio_processing_mono"
 
@@ -612,12 +609,13 @@ class TestOdioProcessingSwitch:
 
 
 class TestProcessingSwitchSetup:
-
     async def test_one_switch_per_feature(self):
         entry = _make_entry(_processing_hub(), server_info=_backends(bluetooth=False, systemd=False))
         added = await _setup(entry)
         assert sorted(e.feature_name for e in added if isinstance(e, OdioProcessingSwitch)) == [
-            "mono", "network_sink", "zeroconf_discover",
+            "mono",
+            "network_sink",
+            "zeroconf_discover",
         ]
 
     async def test_none_without_processing_configured(self):

@@ -1,4 +1,5 @@
 """Tests for async_migrate_entry — MPRIS unique_id and service_mappings v1 → v2."""
+
 import asyncio
 from unittest.mock import MagicMock, patch
 
@@ -29,7 +30,6 @@ def _make_registry_entry(entity_id: str, unique_id: str):
 
 
 class TestMigrateMprisUniqueIds:
-
     async def _run_migration(self, registry_entries):
         """Invoke async_migrate_entry with a mocked registry holding the given entries.
 
@@ -48,11 +48,12 @@ class TestMigrateMprisUniqueIds:
         registry.async_remove = MagicMock()
         registry.async_update_entity = MagicMock()
 
-        with patch(
-            "custom_components.odio_remote.migrate.er.async_get", return_value=registry
-        ), patch(
-            "custom_components.odio_remote.migrate.er.async_entries_for_config_entry",
-            return_value=registry_entries,
+        with (
+            patch("custom_components.odio_remote.migrate.er.async_get", return_value=registry),
+            patch(
+                "custom_components.odio_remote.migrate.er.async_entries_for_config_entry",
+                return_value=registry_entries,
+            ),
         ):
             result = await async_migrate_entry(hass, entry)
 
@@ -94,12 +95,8 @@ class TestMigrateMprisUniqueIds:
         prefix = "abc123_mpris_"
         bus = "org_mpris_mediaplayer2_firefox_esr"
         entries = [
-            _make_registry_entry(
-                "media_player.odio_firefox_esr", f"{prefix}{bus}_instance_1_52"
-            ),
-            _make_registry_entry(
-                "media_player.odio_firefox_esr_2", f"{prefix}{bus}_instance_1_99"
-            ),
+            _make_registry_entry("media_player.odio_firefox_esr", f"{prefix}{bus}_instance_1_52"),
+            _make_registry_entry("media_player.odio_firefox_esr_2", f"{prefix}{bus}_instance_1_99"),
         ]
 
         _, registry, _, _ = await self._run_migration(entries)
@@ -115,16 +112,12 @@ class TestMigrateMprisUniqueIds:
         """mpd has no .instanceXXX suffix; uid still gets shortened to the new format."""
         prefix = "abc123_mpris_"
         entries = [
-            _make_registry_entry(
-                "media_player.odio_mpd", f"{prefix}org_mpris_mediaplayer2_mpd"
-            ),
+            _make_registry_entry("media_player.odio_mpd", f"{prefix}org_mpris_mediaplayer2_mpd"),
         ]
 
         _, registry, _, _ = await self._run_migration(entries)
 
-        registry.async_update_entity.assert_called_once_with(
-            "media_player.odio_mpd", new_unique_id="abc123_mpris_mpd"
-        )
+        registry.async_update_entity.assert_called_once_with("media_player.odio_mpd", new_unique_id="abc123_mpris_mpd")
         registry.async_remove.assert_not_called()
 
     @pytest.mark.asyncio
@@ -326,11 +319,12 @@ class TestMigrateMprisUniqueIds:
         registry.async_update_entity = MagicMock(side_effect=ValueError("uid taken"))
         registry.async_remove = MagicMock()
 
-        with patch(
-            "custom_components.odio_remote.migrate.er.async_get", return_value=registry
-        ), patch(
-            "custom_components.odio_remote.migrate.er.async_entries_for_config_entry",
-            return_value=entries,
+        with (
+            patch("custom_components.odio_remote.migrate.er.async_get", return_value=registry),
+            patch(
+                "custom_components.odio_remote.migrate.er.async_entries_for_config_entry",
+                return_value=entries,
+            ),
         ):
             result = await async_migrate_entry(hass, entry)
 
@@ -346,7 +340,6 @@ class TestMigrateMprisUniqueIds:
 
 
 class TestMigrateMprisServiceMappings:
-
     async def _run_migration(self, options):
         """Invoke async_migrate_entry with mocked registry (empty) and given options.
 
@@ -371,11 +364,12 @@ class TestMigrateMprisServiceMappings:
         hass.config_entries.async_update_entry = MagicMock(side_effect=fake_update)
         registry = MagicMock()
 
-        with patch(
-            "custom_components.odio_remote.migrate.er.async_get", return_value=registry
-        ), patch(
-            "custom_components.odio_remote.migrate.er.async_entries_for_config_entry",
-            return_value=[],
+        with (
+            patch("custom_components.odio_remote.migrate.er.async_get", return_value=registry),
+            patch(
+                "custom_components.odio_remote.migrate.er.async_entries_for_config_entry",
+                return_value=[],
+            ),
         ):
             await async_migrate_entry(hass, entry)
 

@@ -4,6 +4,7 @@ Kept out of `__init__.py` so the setup/runtime path stays focused on
 hot-path work; HA only calls into this module via `async_migrate_entry`
 at upgrade time.
 """
+
 from __future__ import annotations
 
 import logging
@@ -33,9 +34,7 @@ _MPRIS_INSTANCE_RE = re.compile(r"^(.+?)(?:_instance[\d_]+)?$")
 _HA_SUFFIX_RE = re.compile(r"_(\d+)$")
 
 
-def _pick_keeper(
-    ents: list[er.RegistryEntry], new_uid: str
-) -> er.RegistryEntry:
+def _pick_keeper(ents: list[er.RegistryEntry], new_uid: str) -> er.RegistryEntry:
     """Pick which entry of a same-app group survives the migration.
 
     Priority:
@@ -88,9 +87,9 @@ def migrate_mpris_unique_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
     for ent in er.async_entries_for_config_entry(registry, entry.entry_id):
         if not ent.unique_id.startswith(prefix):
             continue
-        suffix = ent.unique_id[len(prefix):]
+        suffix = ent.unique_id[len(prefix) :]
         if suffix.startswith(_MPRIS_OLD_BUS_SAFE_PREFIX):
-            tail = suffix[len(_MPRIS_OLD_BUS_SAFE_PREFIX):]
+            tail = suffix[len(_MPRIS_OLD_BUS_SAFE_PREFIX) :]
             match = _MPRIS_INSTANCE_RE.match(tail)
             if not match:
                 continue
@@ -120,9 +119,7 @@ def migrate_mpris_unique_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 new_uid,
             )
             try:
-                registry.async_update_entity(
-                    keeper.entity_id, new_unique_id=new_uid
-                )
+                registry.async_update_entity(keeper.entity_id, new_unique_id=new_uid)
             except ValueError:
                 # Defensive: a stray entity outside this group also holds the
                 # target uid. Drop the keeper rather than fail the whole entry
@@ -135,9 +132,7 @@ def migrate_mpris_unique_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
                 registry.async_remove(keeper.entity_id)
 
 
-def migrate_mpris_service_mappings(
-    hass: HomeAssistant, entry: ConfigEntry
-) -> None:
+def migrate_mpris_service_mappings(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Rewrite MPRIS keys in entry.options[CONF_SERVICE_MAPPINGS].
 
     Old keys encoded the full D-Bus bus_name (`mpris:org.mpris.MediaPlayer2.
@@ -156,7 +151,7 @@ def migrate_mpris_service_mappings(
         if not key.startswith("mpris:"):
             new_mappings[key] = target
             continue
-        bus_name = key[len("mpris:"):]
+        bus_name = key[len("mpris:") :]
         new_key = f"mpris:{extract_mpris_app_name(bus_name)}"
         if new_key != key:
             changed = True
@@ -166,8 +161,4 @@ def migrate_mpris_service_mappings(
         new_mappings[new_key] = target
 
     if changed:
-        hass.config_entries.async_update_entry(
-            entry, options={**options, CONF_SERVICE_MAPPINGS: new_mappings}
-        )
-
-
+        hass.config_entries.async_update_entry(entry, options={**options, CONF_SERVICE_MAPPINGS: new_mappings})

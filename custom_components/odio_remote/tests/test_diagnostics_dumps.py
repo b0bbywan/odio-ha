@@ -3,6 +3,7 @@
 Each fixture is a real dump plus made-up plaintext for its tokens: the hub is
 rebuilt from the dump with tokens swapped back, then must dump identically.
 """
+
 import json
 import re
 from pathlib import Path
@@ -36,8 +37,10 @@ def _detokenize(data: Any, values: dict[str, str]) -> Any:
     if isinstance(data, dict):
         return {
             _detokenize(k, values): (
-                {} if v == _REDACTED and k == "props"
-                else {mk: "x" for mk in v} if k == "metadata"
+                {}
+                if v == _REDACTED and k == "props"
+                else {mk: "x" for mk in v}
+                if k == "metadata"
                 else _detokenize(v, values)
             )
             for k, v in data.items()
@@ -58,16 +61,18 @@ async def _replay(name: str, **values: str) -> dict[str, Any]:
         server_info=raw["server_info"],
         services=raw["services"],
         audio=(
-            {"kind": audio["server"]["kind"], "clients": audio["clients"],
-             "outputs": audio["outputs"], "processing": audio["processing"]}
-            if audio["server"] else None
+            {
+                "kind": audio["server"]["kind"],
+                "clients": audio["clients"],
+                "outputs": audio["outputs"],
+                "processing": audio["processing"],
+            }
+            if audio["server"]
+            else None
         ),
         audio_server=audio["server"],
         bluetooth=raw["bluetooth"]["state"],
-        players=[
-            {k: v for k, v in p.items() if k not in ("available", "tracklist")}
-            for p in raw["players"]
-        ],
+        players=[{k: v for k, v in p.items() if k not in ("available", "tracklist")} for p in raw["players"]],
         upgrade=raw["upgrade"],
         input_status=raw["input"],
         connected=raw["connected"],
@@ -96,9 +101,7 @@ async def _replay(name: str, **values: str) -> dict[str, Any]:
 
 def _key_paths(data: Any, path: tuple = ()) -> set[tuple]:
     if isinstance(data, dict):
-        return {path + (k,) for k in data} | {
-            p for k, v in data.items() for p in _key_paths(v, path + (k,))
-        }
+        return {path + (k,) for k in data} | {p for k, v in data.items() for p in _key_paths(v, path + (k,))}
     if isinstance(data, list):
         return {p for i, v in enumerate(data) for p in _key_paths(v, path + (i,))}
     return set()
@@ -139,9 +142,7 @@ async def test_stock_hostname_keeps_odio_strings():
 
 
 async def test_stock_hostname_and_user_stay_plain():
-    diag = await _replay(
-        "rpi_tunnel_client", **{"<host_1>": "odio", "<user_1>": "odio"}
-    )
+    diag = await _replay("rpi_tunnel_client", **{"<host_1>": "odio", "<user_1>": "odio"})
     assert diag["server_info"]["hostname"] == "odio"
     assert diag["audio"]["clients"][0]["user"] == "odio"
     assert diag["audio"]["clients"][0]["name"] == "Tunnel for odio@<host_1>"
@@ -183,8 +184,8 @@ async def test_bluetooth_device_names_pseudonymized():
 @pytest.mark.parametrize(
     "plaintext",
     [
-        "oldpi",         # machine name in third-party entity ids
-        "carol",         # Spotify username: media_player.spotify_<user>
+        "oldpi",  # machine name in third-party entity ids
+        "carol",  # Spotify username: media_player.spotify_<user>
         "b827eb000007",  # server MAC inside the upmpdcli OpenHome UUID
     ],
 )

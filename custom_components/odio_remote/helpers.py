@@ -1,4 +1,5 @@
 """Helpers for Odio Remote integration."""
+
 from __future__ import annotations
 
 import logging
@@ -32,7 +33,7 @@ def extract_mpris_app_name(bus_name: str) -> str:
         "org.mpris.MediaPlayer2.io.bassi.Amberol"    → "io.bassi.Amberol"
     """
     if bus_name.startswith(_MPRIS_BUS_PREFIX):
-        suffix = bus_name[len(_MPRIS_BUS_PREFIX):]
+        suffix = bus_name[len(_MPRIS_BUS_PREFIX) :]
         # Reverse-DNS app names contain dots; only strip a trailing .instanceNNN
         return re.sub(r"\.instance[\d_]+$", "", suffix)
     return bus_name
@@ -62,7 +63,9 @@ async def async_get_mac_from_ip(hass: HomeAssistant, ip: str) -> str | None:
             if mac:
                 _LOGGER.debug(
                     "Found MAC %s for %s via device tracker %s",
-                    mac, resolved, state.entity_id,
+                    mac,
+                    resolved,
+                    state.entity_id,
                 )
                 return mac
 
@@ -125,11 +128,7 @@ def api_command(
         except HomeAssistantError:
             raise
         except OdioError as err:
-            key = (
-                "connection_error"
-                if isinstance(err, OdioConnectionError)
-                else "api_error"
-            )
+            key = "connection_error" if isinstance(err, OdioConnectionError) else "api_error"
             raise HomeAssistantError(
                 translation_domain=DOMAIN,
                 translation_key=key,

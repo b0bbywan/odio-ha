@@ -1,4 +1,5 @@
 """Tests for Odio Remote config flow."""
+
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -36,9 +37,7 @@ CLIENTS = [AudioClientState.from_dict(c) for c in MOCK_CLIENTS]
 REMOTE_CLIENTS = [AudioClientState.from_dict(c) for c in MOCK_REMOTE_CLIENTS]
 PLAYERS = [PlayerState.from_dict(p) for p in MOCK_PLAYERS]
 
-MPD_SERVICE = ServiceState.from_dict(
-    {"name": "mpd.service", "scope": "user", "exists": True, "enabled": True}
-)
+MPD_SERVICE = ServiceState.from_dict({"name": "mpd.service", "scope": "user", "exists": True, "enabled": True})
 
 # Valid API response for async_validate_api
 MOCK_API_INFO = {
@@ -89,9 +88,7 @@ def _mock_client(**methods):
     """Build a mock pyodio OdioClient with the given async methods."""
     client = MagicMock()
     for name, value in methods.items():
-        if isinstance(value, Exception) or (
-            isinstance(value, type) and issubclass(value, Exception)
-        ):
+        if isinstance(value, Exception) or (isinstance(value, type) and issubclass(value, Exception)):
             setattr(client, name, AsyncMock(side_effect=value))
         else:
             setattr(client, name, AsyncMock(return_value=value))
@@ -126,9 +123,7 @@ class TestConfigFlowUser:
         """Test that valid API URL transitions to options step."""
         flow = _create_config_flow()
 
-        result = await flow.async_step_user(
-            user_input={CONF_API_URL: "http://test:8018"}
-        )
+        result = await flow.async_step_user(user_input={CONF_API_URL: "http://test:8018"})
 
         # Should transition to options step (show form)
         assert result["type"] is FlowResultType.FORM
@@ -145,9 +140,7 @@ class TestConfigFlowUser:
         """Test error when API connection fails."""
         flow = _create_config_flow()
 
-        result = await flow.async_step_user(
-            user_input={CONF_API_URL: "http://bad-host:8018"}
-        )
+        result = await flow.async_step_user(user_input={CONF_API_URL: "http://bad-host:8018"})
 
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "user"
@@ -162,9 +155,7 @@ class TestConfigFlowUser:
         """Test error when API returns invalid data."""
         flow = _create_config_flow()
 
-        result = await flow.async_step_user(
-            user_input={CONF_API_URL: "http://test:8018"}
-        )
+        result = await flow.async_step_user(user_input={CONF_API_URL: "http://test:8018"})
 
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "user"
@@ -179,9 +170,7 @@ class TestConfigFlowUser:
         """Test error on unexpected exception."""
         flow = _create_config_flow()
 
-        result = await flow.async_step_user(
-            user_input={CONF_API_URL: "http://test:8018"}
-        )
+        result = await flow.async_step_user(user_input={CONF_API_URL: "http://test:8018"})
 
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "user"
@@ -197,14 +186,10 @@ class TestConfigFlowUser:
         from homeassistant.data_entry_flow import AbortFlow
 
         flow = _create_config_flow()
-        flow._abort_if_unique_id_configured = MagicMock(
-            side_effect=AbortFlow("already_configured")
-        )
+        flow._abort_if_unique_id_configured = MagicMock(side_effect=AbortFlow("already_configured"))
 
         with pytest.raises(AbortFlow) as exc_info:
-            await flow.async_step_user(
-                user_input={CONF_API_URL: "http://test:8018"}
-            )
+            await flow.async_step_user(user_input={CONF_API_URL: "http://test:8018"})
 
         assert exc_info.value.reason == "already_configured"
 
@@ -217,9 +202,7 @@ class TestConfigFlowUser:
         """Test that unique ID is set to the API URL."""
         flow = _create_config_flow()
 
-        await flow.async_step_user(
-            user_input={CONF_API_URL: "http://test:8018"}
-        )
+        await flow.async_step_user(user_input={CONF_API_URL: "http://test:8018"})
 
         flow.async_set_unique_id.assert_called_once_with("http://test:8018")
 
@@ -248,9 +231,7 @@ class TestConfigFlowSse:
         flow = _create_config_flow()
         flow._services = []
 
-        result = await flow.async_step_sse(
-            user_input={CONF_KEEPALIVE_INTERVAL: 60}
-        )
+        result = await flow.async_step_sse(user_input={CONF_KEEPALIVE_INTERVAL: 60})
 
         assert flow._options[CONF_KEEPALIVE_INTERVAL] == 60
         assert result["type"] is FlowResultType.CREATE_ENTRY
@@ -308,14 +289,10 @@ class TestConfigFlowServices:
         flow._options = {}
         flow._services = [MPD_SERVICE]
 
-        result = await flow.async_step_services(
-            user_input={"user_mpd.service": "media_player.mpd"}
-        )
+        result = await flow.async_step_services(user_input={"user_mpd.service": "media_player.mpd"})
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
-        assert result["options"][CONF_SERVICE_MAPPINGS] == {
-            "user/mpd.service": "media_player.mpd"
-        }
+        assert result["options"][CONF_SERVICE_MAPPINGS] == {"user/mpd.service": "media_player.mpd"}
 
     @pytest.mark.asyncio
     async def test_creates_entry_empty_mappings(self):
@@ -351,15 +328,11 @@ class TestConfigFlowFullPath:
         mock_validate.return_value = {"server_info": SERVER_INFO, "services": []}
 
         # Step 1: User provides API URL → SSE form
-        result = await flow.async_step_user(
-            user_input={CONF_API_URL: "http://test:8018"}
-        )
+        result = await flow.async_step_user(user_input={CONF_API_URL: "http://test:8018"})
         assert result["step_id"] == "sse"
 
         # Step 2: User configures keepalive → no services → entry created
-        result = await flow.async_step_sse(
-            user_input={CONF_KEEPALIVE_INTERVAL: 60}
-        )
+        result = await flow.async_step_sse(user_input={CONF_KEEPALIVE_INTERVAL: 60})
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert result["title"] == "Odio Remote"
@@ -377,28 +350,20 @@ class TestConfigFlowFullPath:
         flow = _create_config_flow()
 
         # Step 1: User provides API URL → SSE form
-        result = await flow.async_step_user(
-            user_input={CONF_API_URL: "http://test:8018"}
-        )
+        result = await flow.async_step_user(user_input={CONF_API_URL: "http://test:8018"})
         assert result["step_id"] == "sse"
 
         # Step 2: User configures keepalive → services found
-        result = await flow.async_step_sse(
-            user_input={CONF_KEEPALIVE_INTERVAL: 30}
-        )
+        result = await flow.async_step_sse(user_input={CONF_KEEPALIVE_INTERVAL: 30})
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "services"
 
         # Step 3: User maps a service
-        result = await flow.async_step_services(
-            user_input={"user_mpd.service": "media_player.mpd"}
-        )
+        result = await flow.async_step_services(user_input={"user_mpd.service": "media_player.mpd"})
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert result["options"][CONF_KEEPALIVE_INTERVAL] == 30
-        assert result["options"][CONF_SERVICE_MAPPINGS] == {
-            "user/mpd.service": "media_player.mpd"
-        }
+        assert result["options"][CONF_SERVICE_MAPPINGS] == {"user/mpd.service": "media_player.mpd"}
 
 
 # =============================================================================
@@ -452,9 +417,7 @@ class TestOptionsFlowSse:
             CONF_SERVICE_MAPPINGS: {},
         }
 
-        result = await flow.async_step_sse(
-            user_input={CONF_KEEPALIVE_INTERVAL: 60}
-        )
+        result = await flow.async_step_sse(user_input={CONF_KEEPALIVE_INTERVAL: 60})
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
         assert result["data"][CONF_KEEPALIVE_INTERVAL] == 60
@@ -574,14 +537,10 @@ class TestOptionsFlowMappings:
             CONF_SERVICE_MAPPINGS: {},
         }
 
-        result = await flow.async_step_mappings(
-            user_input={"user_mpd.service": "media_player.mpd"}
-        )
+        result = await flow.async_step_mappings(user_input={"user_mpd.service": "media_player.mpd"})
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
-        assert result["data"][CONF_SERVICE_MAPPINGS] == {
-            "user/mpd.service": "media_player.mpd"
-        }
+        assert result["data"][CONF_SERVICE_MAPPINGS] == {"user/mpd.service": "media_player.mpd"}
 
     @pytest.mark.asyncio
     @patch(
@@ -672,9 +631,7 @@ class TestOptionsFlowMappings:
             },
         }
 
-        result = await flow.async_step_mappings(
-            user_input={"user_mpd.service": "media_player.mpd"}
-        )
+        result = await flow.async_step_mappings(user_input={"user_mpd.service": "media_player.mpd"})
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
         mappings = result["data"][CONF_SERVICE_MAPPINGS]
@@ -790,9 +747,7 @@ class TestOptionsFlowMappings:
             },
         }
 
-        result = await flow.async_step_mappings(
-            user_input={"user_mpd.service": "media_player.mpd"}
-        )
+        result = await flow.async_step_mappings(user_input={"user_mpd.service": "media_player.mpd"})
 
         assert result["type"] is FlowResultType.CREATE_ENTRY
         mappings = result["data"][CONF_SERVICE_MAPPINGS]
@@ -859,9 +814,7 @@ class TestConfigFlowZeroconf:
         from homeassistant.data_entry_flow import AbortFlow
 
         flow = _create_config_flow()
-        flow._abort_if_unique_id_configured = MagicMock(
-            side_effect=AbortFlow("already_configured")
-        )
+        flow._abort_if_unique_id_configured = MagicMock(side_effect=AbortFlow("already_configured"))
         discovery_info = _create_zeroconf_info()
 
         with pytest.raises(AbortFlow) as exc_info:
@@ -970,10 +923,13 @@ class TestValidationHelpers:
 
         client = _mock_client(get_server_info=OdioConnectionError("refused"))
 
-        with patch(
-            "custom_components.odio_remote.config_flow.OdioClient",
-            return_value=client,
-        ), pytest.raises(CannotConnect):
+        with (
+            patch(
+                "custom_components.odio_remote.config_flow.OdioClient",
+                return_value=client,
+            ),
+            pytest.raises(CannotConnect),
+        ):
             await async_validate_api(MagicMock(), "http://bad:8018")
 
     @pytest.mark.asyncio
@@ -985,10 +941,13 @@ class TestValidationHelpers:
         # Non-Odio exception (e.g. parsing failure) maps to InvalidResponse
         client = _mock_client(get_server_info=TypeError("not a dict"))
 
-        with patch(
-            "custom_components.odio_remote.config_flow.OdioClient",
-            return_value=client,
-        ), pytest.raises(InvalidResponse):
+        with (
+            patch(
+                "custom_components.odio_remote.config_flow.OdioClient",
+                return_value=client,
+            ),
+            pytest.raises(InvalidResponse),
+        ):
             await async_validate_api(MagicMock(), "http://test:8018")
 
     @pytest.mark.asyncio
@@ -1022,10 +981,13 @@ class TestValidationHelpers:
             get_services=OdioApiError(500, "boom"),
         )
 
-        with patch(
-            "custom_components.odio_remote.config_flow.OdioClient",
-            return_value=client,
-        ), pytest.raises(CannotConnect):
+        with (
+            patch(
+                "custom_components.odio_remote.config_flow.OdioClient",
+                return_value=client,
+            ),
+            pytest.raises(CannotConnect),
+        ):
             await async_validate_api(MagicMock(), "http://test:8018")
 
     @pytest.mark.asyncio
@@ -1036,9 +998,7 @@ class TestValidationHelpers:
 
         all_clients = CLIENTS + REMOTE_CLIENTS
 
-        client = _mock_client(
-            get_server_info=SERVER_INFO, get_audio_clients=all_clients
-        )
+        client = _mock_client(get_server_info=SERVER_INFO, get_audio_clients=all_clients)
 
         with patch(
             "custom_components.odio_remote.config_flow.OdioClient",
@@ -1129,10 +1089,13 @@ class TestValidationHelpers:
             get_services=OdioConnectionError("refused"),
         )
 
-        with patch(
-            "custom_components.odio_remote.config_flow.OdioClient",
-            return_value=client,
-        ), pytest.raises(CannotConnect):
+        with (
+            patch(
+                "custom_components.odio_remote.config_flow.OdioClient",
+                return_value=client,
+            ),
+            pytest.raises(CannotConnect),
+        ):
             await async_validate_api(MagicMock(), "http://test:8018")
 
     @pytest.mark.asyncio
@@ -1146,10 +1109,13 @@ class TestValidationHelpers:
             get_services=TypeError("not a list"),
         )
 
-        with patch(
-            "custom_components.odio_remote.config_flow.OdioClient",
-            return_value=client,
-        ), pytest.raises(InvalidResponse):
+        with (
+            patch(
+                "custom_components.odio_remote.config_flow.OdioClient",
+                return_value=client,
+            ),
+            pytest.raises(InvalidResponse),
+        ):
             await async_validate_api(MagicMock(), "http://test:8018")
 
     @pytest.mark.asyncio
@@ -1158,12 +1124,8 @@ class TestValidationHelpers:
         """async_fetch_available_services returns only existing services."""
         from custom_components.odio_remote.config_flow import async_fetch_available_services
 
-        ghost = ServiceState.from_dict(
-            {"name": "ghost.service", "scope": "user", "exists": False}
-        )
-        client = _mock_client(
-            get_server_info=SERVER_INFO, get_services=SERVICES + [ghost]
-        )
+        ghost = ServiceState.from_dict({"name": "ghost.service", "scope": "user", "exists": False})
+        client = _mock_client(get_server_info=SERVER_INFO, get_services=SERVICES + [ghost])
 
         with patch(
             "custom_components.odio_remote.config_flow.OdioClient",
@@ -1291,9 +1253,7 @@ class TestConfigFlowReconfigure:
         """Valid new URL updates the config entry and reloads."""
         flow = self._create_reconfigure_flow(current_url="http://test:8018")
 
-        result = await flow.async_step_reconfigure(
-            user_input={CONF_API_URL: "http://test:9999"}
-        )
+        result = await flow.async_step_reconfigure(user_input={CONF_API_URL: "http://test:9999"})
 
         flow.async_update_reload_and_abort.assert_called_once_with(
             flow._get_reconfigure_entry(),
@@ -1310,9 +1270,7 @@ class TestConfigFlowReconfigure:
         """Connection failure shows error on form."""
         flow = self._create_reconfigure_flow()
 
-        result = await flow.async_step_reconfigure(
-            user_input={CONF_API_URL: "http://bad:9999"}
-        )
+        result = await flow.async_step_reconfigure(user_input={CONF_API_URL: "http://bad:9999"})
 
         assert result["type"] is FlowResultType.FORM
         assert result["step_id"] == "reconfigure"
@@ -1327,9 +1285,7 @@ class TestConfigFlowReconfigure:
         """Invalid API response shows error on form."""
         flow = self._create_reconfigure_flow()
 
-        result = await flow.async_step_reconfigure(
-            user_input={CONF_API_URL: "http://test:9999"}
-        )
+        result = await flow.async_step_reconfigure(user_input={CONF_API_URL: "http://test:9999"})
 
         assert result["type"] is FlowResultType.FORM
         assert result["errors"] == {"base": "invalid_response"}

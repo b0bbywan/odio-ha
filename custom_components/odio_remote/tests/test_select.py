@@ -1,4 +1,5 @@
 """Tests for Odio Remote select platform."""
+
 from unittest.mock import MagicMock
 
 from homeassistant.const import EntityCategory
@@ -56,7 +57,6 @@ _DISCOVERED = {
 
 
 class TestOdioBluetoothPairSelectConstruction:
-
     def test_unique_id(self):
         assert _make_select()[0].unique_id == "test_entry_id_bluetooth_pair"
 
@@ -71,7 +71,6 @@ class TestOdioBluetoothPairSelectConstruction:
 
 
 class TestOdioBluetoothPairSelectOptions:
-
     def test_options_list_only_unpaired_discovered(self):
         options = _make_select(status=_DISCOVERED)[0].options
         assert options == ["JBL Flip (11:22:33:44:55:66)", "77:88:99:AA:BB:CC"]
@@ -89,7 +88,6 @@ class TestOdioBluetoothPairSelectOptions:
 
 
 class TestOdioBluetoothPairSelectAvailable:
-
     def test_available_when_discovered_present(self):
         assert _make_select(status=_DISCOVERED)[0].available is True
 
@@ -101,7 +99,6 @@ class TestOdioBluetoothPairSelectAvailable:
 
 
 class TestOdioBluetoothPairSelectActions:
-
     async def test_select_option_connects_named_device(self):
         select, hub = _make_select(status=_DISCOVERED)
         await select.async_select_option("JBL Flip (11:22:33:44:55:66)")
@@ -126,7 +123,6 @@ class TestOdioBluetoothPairSelectActions:
 
 
 class TestOdioBluetoothPairSelectLifecycle:
-
     async def test_bluetooth_event_writes_state(self):
         select, hub = _make_select()
         select.hass = MagicMock()
@@ -141,7 +137,6 @@ class TestOdioBluetoothPairSelectLifecycle:
 
 
 class TestSelectSetupEntry:
-
     async def test_creates_pair_select_when_bt_backend_enabled(self):
         entry = _make_entry(make_hub(bluetooth=MOCK_BLUETOOTH_STATUS))
         added = []

@@ -1,4 +1,5 @@
 """Tests for media_player.py setup helpers."""
+
 from unittest.mock import MagicMock
 
 from custom_components.odio_remote.media_player import (
@@ -31,6 +32,7 @@ EMITTED_AT_MS = 1770000000000
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _make_ctx(hub, service_mappings=None, server_hostname="htpc"):
     return _MediaPlayerContext(
         entry_id="test_entry_id",
@@ -57,8 +59,8 @@ def _player_added(player_data):
 # _build_service_entities
 # ---------------------------------------------------------------------------
 
-class TestBuildServiceEntities:
 
+class TestBuildServiceEntities:
     def test_returns_entities_for_mapped_services(self):
         hub = make_hub(services=MOCK_SERVICES)
         mappings = {
@@ -91,8 +93,8 @@ class TestBuildServiceEntities:
 # _build_remote_client_entities
 # ---------------------------------------------------------------------------
 
-class TestBuildRemoteClientEntities:
 
+class TestBuildRemoteClientEntities:
     def test_creates_entities_for_remote_clients(self):
         hub = make_hub(audio={"kind": "pipewire", "clients": MOCK_REMOTE_CLIENTS, "outputs": []})
         entities = _build_remote_client_entities(_make_ctx(hub))
@@ -120,8 +122,8 @@ class TestBuildRemoteClientEntities:
 # _build_mpris_entities
 # ---------------------------------------------------------------------------
 
-class TestBuildMprisEntities:
 
+class TestBuildMprisEntities:
     def test_creates_entities_for_available_players(self):
         hub = make_hub(players=MOCK_PLAYERS)
         entities = _build_mpris_entities(_make_ctx(hub))
@@ -162,8 +164,8 @@ class TestBuildMprisEntities:
 # _register_dynamic_services
 # ---------------------------------------------------------------------------
 
-class TestRegisterDynamicServices:
 
+class TestRegisterDynamicServices:
     def test_registers_unload_listener(self):
         hub = make_hub()
         entry = _make_entry()
@@ -210,8 +212,8 @@ class TestRegisterDynamicServices:
 # _register_dynamic_clients
 # ---------------------------------------------------------------------------
 
-class TestRegisterDynamicClients:
 
+class TestRegisterDynamicClients:
     def test_registers_unload_listener(self):
         hub = make_hub()
         entry = _make_entry()
@@ -256,8 +258,8 @@ class TestRegisterDynamicClients:
 # _register_dynamic_mpris
 # ---------------------------------------------------------------------------
 
-class TestRegisterDynamicMpris:
 
+class TestRegisterDynamicMpris:
     def test_registers_unload_listener(self):
         hub = make_hub()
         entry = _make_entry()
@@ -298,9 +300,11 @@ class TestRegisterDynamicMpris:
         _register_dynamic_mpris(entry, ctx, async_add, initial)
 
         # New chromium instance while instance1 is still alive — ignored.
-        push_event(hub, "player.added", _player_added(
-            {**MOCK_PLAYERS[1], "bus_name": "org.mpris.MediaPlayer2.chromium.instance2"}
-        ))
+        push_event(
+            hub,
+            "player.added",
+            _player_added({**MOCK_PLAYERS[1], "bus_name": "org.mpris.MediaPlayer2.chromium.instance2"}),
+        )
         async_add.assert_not_called()
         assert entity._player_name == "org.mpris.MediaPlayer2.chromium.instance1"
 
@@ -322,9 +326,11 @@ class TestRegisterDynamicMpris:
         assert entity.available is False
 
         instance2_bus = "org.mpris.MediaPlayer2.chromium.instance2"
-        push_event(hub, "player.added", _player_added(
-            {**MOCK_PLAYERS[1], "bus_name": instance2_bus, "playback_status": "Playing"}
-        ))
+        push_event(
+            hub,
+            "player.added",
+            _player_added({**MOCK_PLAYERS[1], "bus_name": instance2_bus, "playback_status": "Playing"}),
+        )
 
         # No new entity created — existing one was rebound.
         async_add.assert_not_called()
@@ -344,9 +350,7 @@ class TestRegisterDynamicMpris:
         # Overlap: instance2 appears while instance1 is still alive — the
         # ADDED is dropped because the entity is still available.
         instance2_bus = "org.mpris.MediaPlayer2.chromium.instance2"
-        push_event(hub, "player.added", _player_added(
-            {**MOCK_PLAYERS[1], "bus_name": instance2_bus}
-        ))
+        push_event(hub, "player.added", _player_added({**MOCK_PLAYERS[1], "bus_name": instance2_bus}))
         async_add.assert_not_called()
         assert entity._player_name == "org.mpris.MediaPlayer2.chromium.instance1"
 

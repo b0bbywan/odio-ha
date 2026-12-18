@@ -1,4 +1,5 @@
 """Tests for Odio Remote button platform."""
+
 from unittest.mock import MagicMock
 
 from homeassistant.components.button import ButtonDeviceClass
@@ -156,7 +157,6 @@ class TestOdioBluetoothPairingButton:
         assert self._make_button(connected=False)[0].available is False
 
 
-
 class TestButtonEntityCategory:
     """Power and pairing actions are device configuration, not primary controls."""
 
@@ -164,6 +164,8 @@ class TestButtonEntityCategory:
         hub = make_hub()
         for cls in (OdioPowerOffButton, OdioRebootButton, OdioBluetoothPairingButton):
             assert cls(hub, ENTRY_ID, MOCK_DEVICE_INFO).entity_category == EntityCategory.CONFIG
+
+
 class TestButtonSetupWithBluetooth:
     """Tests async_setup_entry pairing button creation."""
 

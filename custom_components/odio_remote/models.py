@@ -1,4 +1,5 @@
 """Startup data cache for Odio Remote, backed by pyodio models."""
+
 from __future__ import annotations
 
 import logging
@@ -49,6 +50,4 @@ class StartupData:
         if power_dict != entry.data.get("power_capabilities"):
             updates["power_capabilities"] = power_dict
         if updates:
-            hass.config_entries.async_update_entry(
-                entry, data={**entry.data, **updates}
-            )
+            hass.config_entries.async_update_entry(entry, data={**entry.data, **updates})

@@ -1,4 +1,5 @@
 """Binary sensor platform for Odio Remote."""
+
 from __future__ import annotations
 
 import logging
@@ -27,17 +28,11 @@ async def async_setup_entry(
 ) -> None:
     """Set up Odio Remote binary sensor entities."""
     rd = entry.runtime_data
-    entities: list[BinarySensorEntity] = [
-        ConnectionStatusSensor(rd.hub, entry.entry_id, rd.device_info)
-    ]
+    entities: list[BinarySensorEntity] = [ConnectionStatusSensor(rd.hub, entry.entry_id, rd.device_info)]
     if rd.server_info.backends.bluetooth:
-        entities.append(
-            OdioBluetoothPairingActiveSensor(rd.hub, entry.entry_id, rd.device_info)
-        )
+        entities.append(OdioBluetoothPairingActiveSensor(rd.hub, entry.entry_id, rd.device_info))
     if rd.server_info.backends.power:
-        entities.append(
-            OdioRebootRequiredSensor(rd.hub, entry.entry_id, rd.device_info)
-        )
+        entities.append(OdioRebootRequiredSensor(rd.hub, entry.entry_id, rd.device_info))
     async_add_entities(entities)
 
 

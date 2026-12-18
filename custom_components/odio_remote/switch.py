@@ -1,4 +1,5 @@
 """Switch platform for Odio Remote — systemd services, Bluetooth, audio processing."""
+
 from __future__ import annotations
 
 import logging
@@ -48,11 +49,7 @@ def _build_service_switches(entry: OdioConfigEntry) -> list[OdioServiceSwitch]:
     """Build initial service switch entities from live or cached data."""
     rd = entry.runtime_data
     live = [service.state for service in rd.hub.services.values()]
-    cached = (
-        []
-        if live
-        else [ServiceState.from_dict(svc) for svc in entry.data.get("cached_services", [])]
-    )
+    cached = [] if live else [ServiceState.from_dict(svc) for svc in entry.data.get("cached_services", [])]
     source = live or cached
     entities = [
         OdioServiceSwitch(rd.hub, entry.entry_id, rd.device_info, state)
@@ -108,11 +105,7 @@ def _register_dynamic_bluetooth_devices(
             device.address,
             device.name or device.address,
         ),
-        initial_keys={
-            e.address
-            for e in initial_entities
-            if isinstance(e, OdioBluetoothDeviceSwitch)
-        },
+        initial_keys={e.address for e in initial_entities if isinstance(e, OdioBluetoothDeviceSwitch)},
         label="Bluetooth device switch(es)",
         async_add_entities=async_add_entities,
     )
@@ -129,14 +122,8 @@ def _register_dynamic_processing_features(
         entry,
         rd.hub.audio.on_change,
         select_key=lambda obj: obj.name if isinstance(obj, ProcessingFeature) else None,
-        factory=lambda feature: OdioProcessingSwitch(
-            rd.hub, entry.entry_id, rd.device_info, feature.name
-        ),
-        initial_keys={
-            e.feature_name
-            for e in initial_entities
-            if isinstance(e, OdioProcessingSwitch)
-        },
+        factory=lambda feature: OdioProcessingSwitch(rd.hub, entry.entry_id, rd.device_info, feature.name),
+        initial_keys={e.feature_name for e in initial_entities if isinstance(e, OdioProcessingSwitch)},
         label="audio processing switch(es)",
         async_add_entities=async_add_entities,
     )
@@ -164,8 +151,7 @@ async def async_setup_entry(
     # in through the dynamic registration below on the first sync.
     if backends.pulseaudio:
         entities += [
-            OdioProcessingSwitch(rd.hub, entry.entry_id, rd.device_info, name)
-            for name in rd.hub.audio.processing
+            OdioProcessingSwitch(rd.hub, entry.entry_id, rd.device_info, name) for name in rd.hub.audio.processing
         ]
 
     async_add_entities(entities)
@@ -192,14 +178,8 @@ async def async_setup_entry(
         entry,
         rd.hub.services.on_change,
         select_key=_select_switch_key,
-        factory=lambda service: OdioServiceSwitch(
-            rd.hub, entry.entry_id, rd.device_info, service.state
-        ),
-        initial_keys={
-            e.service_key
-            for e in entities
-            if isinstance(e, OdioServiceSwitch)
-        },
+        factory=lambda service: OdioServiceSwitch(rd.hub, entry.entry_id, rd.device_info, service.state),
+        initial_keys={e.service_key for e in entities if isinstance(e, OdioServiceSwitch)},
         label="service switch(es)",
         async_add_entities=async_add_entities,
     )

@@ -1,4 +1,5 @@
 """Tests for the Odio Remote update platform (pyodio-backed)."""
+
 from unittest.mock import MagicMock
 
 import pytest
@@ -41,8 +42,8 @@ def _make_entity(upgrade=None, fallback="api-v1"):
 # OdioUpdateEntity — properties
 # ---------------------------------------------------------------------------
 
-class TestOdioUpdateEntity:
 
+class TestOdioUpdateEntity:
     def test_installed_version_from_detector(self):
         _, entity = _make_entity(UPGRADE_AVAILABLE)
         assert entity.installed_version == "1.0.0"
@@ -60,9 +61,7 @@ class TestOdioUpdateEntity:
         assert entity.latest_version == "1.1.0"
 
     def test_latest_version_mirrors_installed_when_up_to_date(self):
-        _, entity = _make_entity(
-            {"current": "1.0.0", "latest": "2.0.0", "upgrade_available": False}
-        )
+        _, entity = _make_entity({"current": "1.0.0", "latest": "2.0.0", "upgrade_available": False})
         assert entity.latest_version == "1.0.0"
 
     def test_latest_version_unknown_when_available_without_target(self):
@@ -79,9 +78,7 @@ class TestOdioUpdateEntity:
         assert entity.update_percentage == 42
 
     def test_update_percentage_none_when_idle(self):
-        _, entity = _make_entity(
-            {**UPGRADE_AVAILABLE, "run": {"state": "idle", "percent": 42}}
-        )
+        _, entity = _make_entity({**UPGRADE_AVAILABLE, "run": {"state": "idle", "percent": 42}})
         assert entity.update_percentage is None
 
     def test_supported_features_install_when_can_upgrade(self):
@@ -113,8 +110,8 @@ class TestOdioUpdateEntity:
 # OdioUpdateEntity — actions
 # ---------------------------------------------------------------------------
 
-class TestOdioUpdateEntityInstall:
 
+class TestOdioUpdateEntityInstall:
     @pytest.mark.asyncio
     async def test_install_calls_api(self):
         hub, entity = _make_entity(UPGRADE_AVAILABLE)
@@ -136,8 +133,8 @@ class TestOdioUpdateEntityInstall:
 # End-to-end SSE semantics through the entity (parsing lives in pyodio)
 # ---------------------------------------------------------------------------
 
-class TestUpgradeSseSemantics:
 
+class TestUpgradeSseSemantics:
     def test_progress_event_updates_percentage(self):
         hub, entity = _make_entity(UPGRADE_RUNNING)
         push_event(hub, "upgrade.progress", {"event": "progress", "percent": 60})
@@ -154,31 +151,26 @@ class TestUpgradeSseSemantics:
         """The authoritative lifecycle verdict flips the entity to idle."""
         hub, entity = _make_entity(UPGRADE_RUNNING)
         push_event(hub, "upgrade.progress", {"event": "end", "success": True})
-        push_event(hub, "upgrade.info", {"state": "idle", "origin": "systemd",
-                                         "finished_at": "2026-07-11T09:05:00Z"})
+        push_event(hub, "upgrade.info", {"state": "idle", "origin": "systemd", "finished_at": "2026-07-11T09:05:00Z"})
         assert entity.in_progress is False
         assert entity.update_percentage is None
 
     def test_lifecycle_finished_success_reports_up_to_date(self):
         """Terminal 'idle' after a running run means the install succeeded."""
         hub, entity = _make_entity(UPGRADE_RUNNING)
-        push_event(hub, "upgrade.info", {"state": "idle", "origin": "systemd",
-                                         "finished_at": "2026-07-11T09:05:00Z"})
+        push_event(hub, "upgrade.info", {"state": "idle", "origin": "systemd", "finished_at": "2026-07-11T09:05:00Z"})
         assert entity.installed_version == "1.1.0"
         assert entity.latest_version == entity.installed_version
 
     def test_lifecycle_finished_failure_keeps_update_available(self):
         hub, entity = _make_entity(UPGRADE_RUNNING)
-        push_event(hub, "upgrade.info", {"state": "failed", "origin": "systemd",
-                                         "finished_at": "2026-07-11T09:05:00Z"})
+        push_event(hub, "upgrade.info", {"state": "failed", "origin": "systemd", "finished_at": "2026-07-11T09:05:00Z"})
         assert entity.in_progress is False
         assert entity.installed_version == "1.0.0"
         assert entity.latest_version == "1.1.0"
 
     def test_detector_info_event_updates_versions(self):
-        hub, entity = _make_entity(
-            {"current": "1.0.0", "upgrade_available": False, "run": {"state": "idle"}}
-        )
+        hub, entity = _make_entity({"current": "1.0.0", "upgrade_available": False, "run": {"state": "idle"}})
         push_event(
             hub,
             "upgrade.info",
@@ -197,6 +189,7 @@ class TestUpgradeSseSemantics:
 # async_setup_entry
 # ---------------------------------------------------------------------------
 
+
 def _make_entry(hub):
     entry = MagicMock()
     entry.entry_id = ENTRY_ID
@@ -207,7 +200,6 @@ def _make_entry(hub):
 
 
 class TestUpdateSetup:
-
     @pytest.mark.asyncio
     async def test_no_entity_when_backend_disabled(self):
         entry = _make_entry(make_hub(server_info=MOCK_SERVER_INFO))
@@ -217,9 +209,7 @@ class TestUpdateSetup:
 
     @pytest.mark.asyncio
     async def test_entity_created_when_backend_enabled(self):
-        entry = _make_entry(
-            make_hub(server_info=UPGRADE_SERVER_INFO, upgrade=UPGRADE_AVAILABLE)
-        )
+        entry = _make_entry(make_hub(server_info=UPGRADE_SERVER_INFO, upgrade=UPGRADE_AVAILABLE))
         added = []
         await async_setup_entry(None, entry, lambda e: added.extend(e))
         assert len(added) == 1

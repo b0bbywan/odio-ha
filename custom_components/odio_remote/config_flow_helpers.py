@@ -1,4 +1,5 @@
 """Helpers for config flow schema building and parsing."""
+
 import re
 from collections.abc import Callable
 from typing import Any
@@ -39,18 +40,14 @@ def build_mapping_schema(
 
         # Entity selector (with suggested value if exists)
         if current_value:
-            schema[
-                vol.Optional(form_key, description={"suggested_value": current_value})
-            ] = selector.EntitySelector(
+            schema[vol.Optional(form_key, description={"suggested_value": current_value})] = selector.EntitySelector(
                 selector.EntitySelectorConfig(
                     domain="media_player",
                     multiple=False,
                 )
             )
             # Add delete checkbox for existing mappings
-            schema[vol.Optional(f"{form_key}_delete", default=False)] = (
-                selector.BooleanSelector()
-            )
+            schema[vol.Optional(f"{form_key}_delete", default=False)] = selector.BooleanSelector()
         else:
             schema[vol.Optional(form_key)] = selector.EntitySelector(
                 selector.EntitySelectorConfig(

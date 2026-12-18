@@ -1,4 +1,5 @@
 """Tests for Odio Remote event platform (remote controls, odio-api 0.18+)."""
+
 from unittest.mock import MagicMock
 
 from homeassistant.components.event import EventDeviceClass
@@ -66,7 +67,6 @@ async def _make_event(name=IR, hub=None):
 
 
 class TestOdioRemoteEvent:
-
     async def test_unique_id_by_device_name(self):
         entity, _ = await _make_event()
         assert entity.unique_id == f"{ENTRY_ID}_input_{IR}"
@@ -95,9 +95,13 @@ class TestOdioRemoteEvent:
     async def test_available_again_under_new_path(self):
         entity, hub = await _make_event(IR)
         push_event(hub, "input.updated", [])
-        push_event(hub, "input.updated", [
-            {"path": "/dev/input/event5", "name": IR, "kind": "ir", "state": "active"},
-        ])
+        push_event(
+            hub,
+            "input.updated",
+            [
+                {"path": "/dev/input/event5", "name": IR, "kind": "ir", "state": "active"},
+            ],
+        )
         assert entity.available is True
 
     async def test_unavailable_when_disconnected(self):
@@ -136,10 +140,14 @@ class TestOdioRemoteEvent:
 
     async def test_other_device_change_does_not_write_state(self):
         entity, hub = await _make_event(IR)
-        push_event(hub, "input.updated", [
-            MOCK_INPUT_STATUS["devices"][0],
-            {**MOCK_INPUT_STATUS["devices"][1], "state": "active"},
-        ])
+        push_event(
+            hub,
+            "input.updated",
+            [
+                MOCK_INPUT_STATUS["devices"][0],
+                {**MOCK_INPUT_STATUS["devices"][1], "state": "active"},
+            ],
+        )
         entity.async_write_ha_state.assert_not_called()
 
 
@@ -149,7 +157,6 @@ class TestOdioRemoteEvent:
 
 
 class TestEventSetup:
-
     async def test_one_entity_per_device(self):
         added = await _setup(_make_entry(make_hub(input_status=MOCK_INPUT_STATUS)))
         assert sorted(e.device_name for e in added) == [IR, CEC]

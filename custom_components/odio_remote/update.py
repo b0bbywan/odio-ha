@@ -1,4 +1,5 @@
 """Update platform for Odio Remote (software upgrades)."""
+
 from __future__ import annotations
 
 import logging
@@ -103,8 +104,6 @@ class OdioUpdateEntity(OdioEntity, UpdateEntity):
         return self._hub.upgrade.progress_percent
 
     @api_command
-    async def async_install(
-        self, version: str | None, backup: bool, **kwargs: Any
-    ) -> None:
+    async def async_install(self, version: str | None, backup: bool, **kwargs: Any) -> None:
         """Start the upgrade process."""
         await self._hub.upgrade.start()

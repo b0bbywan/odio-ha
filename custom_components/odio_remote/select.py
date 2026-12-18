@@ -1,4 +1,5 @@
 """Select platform for Odio Remote — pair newly discovered Bluetooth devices."""
+
 from __future__ import annotations
 
 import logging
@@ -27,9 +28,7 @@ async def async_setup_entry(
     rd = entry.runtime_data
     if not rd.server_info.backends.bluetooth:
         return
-    async_add_entities(
-        [OdioBluetoothPairSelect(rd.hub, entry.entry_id, rd.device_info)]
-    )
+    async_add_entities([OdioBluetoothPairSelect(rd.hub, entry.entry_id, rd.device_info)])
 
 
 class OdioBluetoothPairSelect(OdioBluetoothEntity, SelectEntity):

@@ -1,4 +1,5 @@
 """Shared test fixtures for Odio Remote tests."""
+
 from typing import Any
 from unittest.mock import MagicMock, create_autospec
 

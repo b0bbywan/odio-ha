@@ -1,4 +1,5 @@
 """Sensor platform for Odio Remote."""
+
 from __future__ import annotations
 
 import logging
@@ -28,13 +29,9 @@ async def async_setup_entry(
     entities: list[SensorEntity] = []
 
     if backends.pulseaudio:
-        entities.append(
-            OdioDefaultOutputSensor(rd.hub, entry.entry_id, rd.device_info)
-        )
+        entities.append(OdioDefaultOutputSensor(rd.hub, entry.entry_id, rd.device_info))
     if backends.bluetooth:
-        entities.append(
-            OdioBluetoothConnectedDeviceSensor(rd.hub, entry.entry_id, rd.device_info)
-        )
+        entities.append(OdioBluetoothConnectedDeviceSensor(rd.hub, entry.entry_id, rd.device_info))
 
     if entities:
         async_add_entities(entities)
@@ -63,10 +60,7 @@ class OdioDefaultOutputSensor(OdioEntity, SensorEntity):
         output = self._hub.audio.default_output
         if output is None:
             return None
-        return {
-            k: v for k, v in asdict(output.state).items()
-            if k not in ("default", "props")
-        }
+        return {k: v for k, v in asdict(output.state).items() if k not in ("default", "props")}
 
 
 class OdioBluetoothConnectedDeviceSensor(OdioBluetoothEntity, SensorEntity):
