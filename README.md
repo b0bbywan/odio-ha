@@ -12,7 +12,7 @@
   <a href="https://github.com/sponsors/b0bbywan"><img src="https://img.shields.io/github/sponsors/b0bbywan?label=Sponsor&logo=GitHub" alt="GitHub Sponsors" /></a>   
   </p>
   <p align="center"> 
-  <a href="https://my.home-assistant.io/redirect/hacs_repository/?owner=b0bbywan&repository=odio-ha&category=integration"><img src="https://my.home-assistant.io/badges/hacs_repository.svg" alt="Add to HACS" 
+  <a href="https://my.home-assistant.io/redirect/marketplace_repository/?owner=b0bbywan&repository=odio-ha&category=integration"><img src="https://my.home-assistant.io/badges/marketplace_repository.svg" alt="Open in the Home Assistant Marketplace" 
   /></a>
   <a href="https://docs.odio.love/control/home-assistant/entities/"><img src="https://img.shields.io/badge/Media%20players-1DB954" alt="Media players" /></a>
   <a href="https://docs.odio.love/control/home-assistant/entities/#data-updates"><img src="https://img.shields.io/badge/Real--time%20SSE-F97316" alt="Real-time SSE" /></a>
@@ -139,11 +139,11 @@ This way, Odio augments your existing players with Linux-level audio control and
   
 ## Installation
 
-### Via HACS (recommended)
+### Via the Marketplace (recommended)
 
-Add odio-ha integration via HACS
+Odio Remote is available in the Home Assistant Marketplace: search for it there, or open it directly.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=b0bbywan&repository=odio-ha&category=integration)
+[![Open Odio Remote in the Home Assistant Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=b0bbywan&repository=odio-ha&category=integration)
 
 
 ### Manual installation
