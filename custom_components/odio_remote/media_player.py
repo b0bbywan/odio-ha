@@ -336,11 +336,12 @@ class OdioReceiverMediaPlayer(OdioEntity, MediaPlayerEntity):
     @property
     def state(self) -> MediaPlayerState | None:
         """Return the state of the device."""
-        if not self._hub.connected or not self._backends.pulseaudio:
+        if not self._hub.connected:
             return MediaPlayerState.OFF
 
-        clients = self._hub.audio.clients.values()
-        if any(not client.corked for client in clients):
+        if self._backends.pulseaudio and any(
+            not client.corked for client in self._hub.audio.clients.values()
+        ):
             return MediaPlayerState.PLAYING
 
         if self._backends.mpris and self._hub.players.playing:
