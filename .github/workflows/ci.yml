@@ -39,6 +39,7 @@ jobs:
     - name: Lint with ruff
       run: |
         ruff check .
+        ruff format --check .
 
   test:
     name: test (HA ${{ matrix.ha }})
