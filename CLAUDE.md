@@ -20,10 +20,10 @@ pytest custom_components/odio_remote/tests/ -v
 pytest custom_components/odio_remote/tests/test_config_flow.py -v
 
 # Linting
-ruff check custom_components/odio_remote/
+ruff check .
 
 # Type checking
-mypy custom_components/odio_remote/
+mypy .
 ```
 
 ## Architecture
@@ -56,11 +56,16 @@ With the power backend, `repairs.async_register_reboot_required_issue` raises a 
 
 - **`binary_sensor.py`** — connectivity (always available), Bluetooth pairing active, **reboot required** (power backend; `reboot_required_by` attribute, unavailable until `hub.power.capabilities` is set).
 - **`switch.py`** — user-scope systemd services, Bluetooth power/scan/per-device, and **audio processing** (`OdioProcessingSwitch`, one per `hub.audio.processing` feature, created dynamically since processing is not cached). On only while the feature is `active`: an `error` feature reads off, with `status`/`error` attributes. Known features use `PROCESSING_TRANSLATION_KEYS`; unknown ones keep their raw name.
+- **`sensor.py`** — default audio output (pulseaudio backend), name of the connected Bluetooth device (`none` when there is none).
+- **`button.py`** — power off / reboot (each gated on its own power capability from the startup snapshot), Bluetooth pairing mode.
+- **`select.py`** — `OdioBluetoothPairSelect`, an action trigger (`current_option` is always `None`): lists discovered devices not yet paired/bonded, picking one connects and thereby pairs it, after which it gets its own switch. `helpers.is_persistent_bt_device` draws the line between the two.
 - **`event.py`** — `OdioRemoteEvent`, one per remote control (input backend), firing `pressed`/`released` with `key`/`code`/`action` from `hub.input.on_key`. Keyed by **device name**, not node path: `/dev/input/eventN` shifts across reboots and replugs, and `input.key` only carries the name. Available while a device of that name is `active`; added dynamically on `hub.input.on_change`.
+
+Entities that appear at runtime go through `helpers.register_dynamic_entities` (one entity per new key). MPRIS players roll their own in `media_player.py` because they also rebind.
 
 ### Entity Types (`media_player.py`)
 
-1. **`OdioReceiverMediaPlayer`** — the Odio instance itself. Always available; state OFF while disconnected. PLAYING when any audio client is uncorked or any MPRIS player plays. Volume read = `hub.audio.volume`/`.muted` (default output sink, falling back to the `/audio/server` snapshot — never the client streams, which PipeWire pins at 1.0); write = `hub.audio.set_volume` (master). Mute via `hub.audio.set_muted(bool)` (pyodio compare+toggle — the server only toggles). Source select = default output via `AudioOutput.make_default()`.
+1. **`OdioReceiverMediaPlayer`** — the Odio instance itself. Always available; state OFF only while disconnected, whatever the backends. PLAYING when any audio client is uncorked (pulseaudio backend) or any MPRIS player plays (mpris backend), IDLE otherwise. Volume read = `hub.audio.volume`/`.muted` (default output sink, falling back to the `/audio/server` snapshot — never the client streams, which PipeWire pins at 1.0); write = `hub.audio.set_volume` (master). Mute via `hub.audio.set_muted(bool)` (pyodio compare+toggle — the server only toggles). Source select = default output via `AudioOutput.make_default()`.
 2. **`OdioServiceMediaPlayer`** — one per mapped systemd service. ON/OFF wrapper (enable/disable via `hub.client`); media capabilities delegated through `MappedEntityMixin`.
 3. **`OdioPulseClientMediaPlayer`** — remote PulseAudio clients (host ≠ server hostname), created dynamically via `hub.audio.on_change`. Client gone from the hub ⇒ state OFF.
 4. **`OdioMPRISMediaPlayer`** — one per MPRIS app (deduped by app name; `helpers.extract_mpris_app_name` strips the `.instanceXXX` suffix pyodio's `app_name` keeps — it is load-bearing for unique_ids). Created dynamically via `hub.players.on_change` (ADDED); an app restart with a new bus_name **rebinds** the existing unavailable entity instead of creating one. `media_position` is the raw beacon (µs→s) + `media_position_updated_at` — HA extrapolates. `media_image_url` = `Player.cover_url` (server-side `/cover` proxy with cache-busting query) only when `art_url` is set. The MPRIS **TrackList** is mapped onto HA's browse/enqueue surfaces (HA has no queue state): `async_browse_media` lists `player.tracks` (children keyed by `track_id`, `file://` artwork dropped since only the `/cover` proxy can serve it), `async_play_media` does `go_to` on a browsed `track_id` and `add_track` otherwise (`ADD` appends, `NEXT`/`PLAY`/no-enqueue insert after `current_track`, `REPLACE` clears first), and `async_clear_playlist` loops `remove_track` — MPRIS has no bulk clear. `BROWSE_MEDIA`/`PLAY_MEDIA` need `tracklist_supported`, `MEDIA_ENQUEUE`/`CLEAR_PLAYLIST` need `can_edit_tracks`.
@@ -71,7 +76,11 @@ With the power backend, `repairs.async_register_reboot_required_issue` raises a 
 
 ### Config Flow (`config_flow.py`)
 
-Uses the low-level `pyodio.OdioClient` (no hub — a validation call shouldn't open an SSE stream). `GET /services` returning 404 is tolerated (backend enabled but no units configured). Steps: user (validate URL) → sse (keepalive) → services (mappings). Options flow adds a **Mappings** step for services, remote clients, and MPRIS players. Schema building and mapping parsing are in `config_flow_helpers.py`, operating on pyodio dataclasses (`ServiceState`, `AudioClientState`, `PlayerState`).
+Uses the low-level `pyodio.OdioClient` (no hub — a validation call shouldn't open an SSE stream). `GET /services` returning 404 is tolerated (backend enabled but no units configured). Steps: user (validate URL) or zeroconf → zeroconf_confirm, then sse (keepalive) → services (mappings). `reconfigure` changes the API URL only. Options flow adds a **Mappings** step for services, remote clients, and MPRIS players. Schema building and mapping parsing are in `config_flow_helpers.py`, operating on pyodio dataclasses (`ServiceState`, `AudioClientState`, `PlayerState`).
+
+### Migrations (`migrate.py`)
+
+Config entry version is 2. v1 → v2 moved MPRIS unique_ids and `mpris:` mapping keys from the full bus name to the app name, so changing what `extract_mpris_app_name` returns needs a new migration.
 
 ### Diagnostics (`diagnostics.py`)
 
@@ -95,4 +104,4 @@ Tests live in `custom_components/odio_remote/tests/`. `conftest.py` holds the di
 
 Low-level REST/SSE parsing, reconnection, and upgrade-run semantics are tested **in the pyodio repo**, not here.
 
-CI runs on Python 3.14 via `.github/workflows/ci.yml` (Home Assistant 2026.3+ requires Python 3.14). pyodio is pinned to a PyPI release in both `pyproject.toml` and `manifest.json` — bump the two together.
+CI runs on Python 3.14 via `.github/workflows/ci.yml` (Home Assistant 2026.3+ requires Python 3.14), against four HA versions: pinned (`pyproject.toml`), min (`hacs.json`), latest and beta; the last two don't block merges. pyodio is pinned to a PyPI release in both `pyproject.toml` and `manifest.json` — bump the two together.
