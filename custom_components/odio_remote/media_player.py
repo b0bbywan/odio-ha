@@ -4,7 +4,6 @@ from __future__ import annotations
 import logging
 import re
 from dataclasses import asdict, dataclass
-from datetime import UTC, datetime
 from typing import Any
 
 from homeassistant.components import media_source
@@ -19,7 +18,6 @@ from homeassistant.components.media_player import (
     MediaPlayerEntityFeature,
     MediaPlayerState,
     MediaType,
-    RepeatMode,
     async_process_play_media_url,
 )
 from homeassistant.core import HomeAssistant, callback
@@ -59,7 +57,7 @@ from .helpers import (
     extract_mpris_app_name,
     register_dynamic_entities,
 )
-from .mixins import MappedEntityMixin
+from .mixins import MappedEntityMixin, PlayerControlMixin
 
 PARALLEL_UPDATES = 0
 
@@ -652,7 +650,7 @@ class OdioPulseClientMediaPlayer(MappedEntityMixin, OdioEntity, MediaPlayerEntit
         await self._mute_with_fallback(mute, self._client)
 
 
-class OdioMPRISMediaPlayer(MappedEntityMixin, OdioEntity, MediaPlayerEntity):
+class OdioMPRISMediaPlayer(PlayerControlMixin, MappedEntityMixin, OdioEntity, MediaPlayerEntity):
     """MPRIS media player entity with full native MPRIS support."""
 
     def __init__(self, ctx: _MediaPlayerContext, player: Player) -> None:
@@ -724,28 +722,12 @@ class OdioMPRISMediaPlayer(MappedEntityMixin, OdioEntity, MediaPlayerEntity):
         player = self._player()
         mapped_features = self._get_mapped_attribute("supported_features")
 
-        features = MediaPlayerEntityFeature(0)
+        features = self._transport_features()
 
         if player is not None:
             caps = player.capabilities
-            if caps.can_play:
-                features |= MediaPlayerEntityFeature.PLAY
-            if caps.can_pause:
-                features |= MediaPlayerEntityFeature.PAUSE
-            if caps.can_control:
-                features |= MediaPlayerEntityFeature.STOP
-            if caps.can_go_next:
-                features |= MediaPlayerEntityFeature.NEXT_TRACK
-            if caps.can_go_previous:
-                features |= MediaPlayerEntityFeature.PREVIOUS_TRACK
-            if caps.can_seek:
-                features |= MediaPlayerEntityFeature.SEEK
             if caps.can_control and player.volume is not None:
                 features |= MediaPlayerEntityFeature.VOLUME_SET | MediaPlayerEntityFeature.VOLUME_STEP
-            if player.shuffle is not None:
-                features |= MediaPlayerEntityFeature.SHUFFLE_SET
-            if player.loop_status is not None:
-                features |= MediaPlayerEntityFeature.REPEAT_SET
             if player.tracklist_supported:
                 # PLAY_MEDIA covers GoTo on a browsed entry; editing needs AddTrack.
                 features |= (
@@ -759,101 +741,12 @@ class OdioMPRISMediaPlayer(MappedEntityMixin, OdioEntity, MediaPlayerEntity):
 
         return self._get_supported_features(features, mapped_features)
 
-    # Media properties — native MPRIS data overrides mixin delegation
-
     @property
     def volume_level(self) -> float | None:
         """Volume level of the media player (0..1)."""
         player = self._player()
         if player is not None:
             return player.volume
-        return None
-
-    @property
-    def media_content_type(self) -> str:
-        """Content type of current playing media."""
-        return MediaType.MUSIC
-
-    @property
-    def media_duration(self) -> int | None:
-        """Duration of current playing media in seconds."""
-        player = self._player()
-        if player is not None and player.duration is not None:
-            return player.duration // 1_000_000
-        return None
-
-    @property
-    def media_position(self) -> int | None:
-        """Position of current playing media in seconds.
-
-        The raw beacon position is returned together with
-        ``media_position_updated_at`` — HA extrapolates while playing.
-        """
-        player = self._player()
-        if player is not None and player.state.position is not None:
-            return player.state.position // 1_000_000
-        return None
-
-    @property
-    def media_position_updated_at(self) -> datetime | None:
-        """When was the position of the current playing media valid."""
-        player = self._player()
-        if player is None:
-            return None
-        updated_at = player.state.position_updated_at
-        if updated_at is not None and updated_at.tzinfo is None:
-            updated_at = updated_at.replace(tzinfo=UTC)
-        return updated_at
-
-    @property
-    def media_title(self) -> str | None:
-        """Title of current playing media."""
-        player = self._player()
-        return player.title if player is not None else None
-
-    @property
-    def media_artist(self) -> str | None:
-        """Artist of current playing media."""
-        player = self._player()
-        return player.artist if player is not None else None
-
-    @property
-    def media_album_name(self) -> str | None:
-        """Album name of current playing media."""
-        player = self._player()
-        return player.album if player is not None else None
-
-    @property
-    def media_image_url(self) -> str | None:
-        """Image url of current playing media.
-
-        Routes through the go-odio-api /cover proxy so file:// artwork
-        (served from the Odio host's filesystem) is reachable by HA, while
-        http(s) URLs are redirected by the proxy. Cache-busts on trackid and
-        artUrl, matching the go-odio-api UI.
-        """
-        player = self._player()
-        if player is not None and player.art_url:
-            return player.cover_url
-        return None
-
-    @property
-    def shuffle(self) -> bool | None:
-        """Boolean if shuffle is enabled."""
-        player = self._player()
-        return player.shuffle if player is not None else None
-
-    @property
-    def repeat(self) -> RepeatMode | None:
-        """Return current repeat mode."""
-        player = self._player()
-        if player is not None:
-            if player.loop_status == "None":
-                return RepeatMode.OFF
-            if player.loop_status == "Track":
-                return RepeatMode.ONE
-            if player.loop_status == "Playlist":
-                return RepeatMode.ALL
         return None
 
     @property
@@ -879,68 +772,6 @@ class OdioMPRISMediaPlayer(MappedEntityMixin, OdioEntity, MediaPlayerEntity):
             attrs["mapped_entity"] = self._mapped_entity
         return attrs
 
-    # Media control — MPRIS API first if capability exists, else delegate to mapped entity
-
-    @api_command
-    async def async_media_play(self) -> None:
-        """Send play command."""
-        player = self._player()
-        if player is not None and player.capabilities.can_play:
-            _LOGGER.debug("MPRIS play: %s", self._player_name)
-            await player.play()
-            return
-        await self._delegate_to_hass("media_play")
-
-    @api_command
-    async def async_media_pause(self) -> None:
-        """Send pause command."""
-        player = self._player()
-        if player is not None and player.capabilities.can_pause:
-            _LOGGER.debug("MPRIS pause: %s", self._player_name)
-            await player.pause()
-            return
-        await self._delegate_to_hass("media_pause")
-
-    @api_command
-    async def async_media_stop(self) -> None:
-        """Send stop command."""
-        player = self._player()
-        if player is not None and player.capabilities.can_control:
-            _LOGGER.debug("MPRIS stop: %s", self._player_name)
-            await player.stop()
-            return
-        await self._delegate_to_hass("media_stop")
-
-    @api_command
-    async def async_media_next_track(self) -> None:
-        """Send next track command."""
-        player = self._player()
-        if player is not None and player.capabilities.can_go_next:
-            _LOGGER.debug("MPRIS next: %s", self._player_name)
-            await player.next()
-            return
-        await self._delegate_to_hass("media_next_track")
-
-    @api_command
-    async def async_media_previous_track(self) -> None:
-        """Send previous track command."""
-        player = self._player()
-        if player is not None and player.capabilities.can_go_previous:
-            _LOGGER.debug("MPRIS previous: %s", self._player_name)
-            await player.previous()
-            return
-        await self._delegate_to_hass("media_previous_track")
-
-    @api_command
-    async def async_media_seek(self, position: float) -> None:
-        """Seek to position (in seconds)."""
-        player = self._player()
-        if player is not None and player.capabilities.can_seek:
-            _LOGGER.debug("MPRIS seek to %s: %s", position, self._player_name)
-            await player.set_position(int(position * 1_000_000))
-            return
-        await self._delegate_to_hass("media_seek", {"seek_position": position})
-
     @api_command
     async def async_set_volume_level(self, volume: float) -> None:
         """Set volume level (0..1)."""
@@ -964,32 +795,6 @@ class OdioMPRISMediaPlayer(MappedEntityMixin, OdioEntity, MediaPlayerEntity):
         current = self.volume_level
         if current is not None:
             await self.async_set_volume_level(max(0.0, current - 0.05))
-
-    @api_command
-    async def async_set_shuffle(self, shuffle: bool) -> None:
-        """Enable/disable shuffle mode."""
-        player = self._player()
-        if player is not None and player.shuffle is not None:
-            _LOGGER.debug("MPRIS set shuffle %s: %s", shuffle, self._player_name)
-            await player.set_shuffle(shuffle)
-            return
-        await self._delegate_to_hass("shuffle_set", {"shuffle": shuffle})
-
-    @api_command
-    async def async_set_repeat(self, repeat: RepeatMode) -> None:
-        """Set repeat mode."""
-        player = self._player()
-        if player is not None and player.loop_status is not None:
-            _LOGGER.debug("MPRIS set repeat %s: %s", repeat, self._player_name)
-            if repeat == RepeatMode.ONE:
-                loop_status = "Track"
-            elif repeat == RepeatMode.ALL:
-                loop_status = "Playlist"
-            else:
-                loop_status = "None"
-            await player.set_loop(loop_status)
-            return
-        await self._delegate_to_hass("repeat_set", {"repeat": repeat})
 
     # Tracklist — the MPRIS TrackList mapped onto HA's browse/enqueue surfaces
 
