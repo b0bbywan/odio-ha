@@ -40,6 +40,7 @@ This integration connects to a Linux machine running the [go-odio-api server](ht
 - Zeroconf (mDNS) auto-discovery
 - One single “Odio Remote (`hostname`)” device grouping all entities
 - Backends detected automatically from server config — no toggles in HA
+- Main receiver `media_player` for the instance itself, `off` only while disconnected, whatever the backends
 - Always-visible connectivity sensor (diagnostic)
 - MAC address resolved via Device Tracker
 
@@ -51,7 +52,7 @@ All state is pushed by the server via **Server-Sent Events** — no polling afte
 - Configurable server-side keepalive interval (default 30s, range 10–120s)
 
 ### Audio (PulseAudio / PipeWire backend)
-- Main receiver `media_player` with global volume/mute; with the MPRIS backend it also shows and controls the active player
+- Global volume/mute on the main receiver
 - **Audio output selection** via source list on the receiver. Unlike traditional media players, Odio has no exclusive source concept: all sources can be active simultaneously. The source list is used to select the **default audio output**, not to switch between inputs.
 - Default output sensor with full output attributes
 - Remote audio client entities (PipeWire tunnels from other machines)
@@ -64,6 +65,7 @@ All state is pushed by the server via **Server-Sent Events** — no polling afte
 - Optional mapping to an existing HA media player → inherits full playback controls & metadata
 
 ### MPRIS (media player backend)
+- **Active player on the main receiver**: metadata, cover, transport, shuffle and repeat of the last started player. It stays there while paused so it can be resumed, unless a remote audio client is playing. Volume, mute and source remain those of the instance.
 - `media_player` entity per active D-Bus MPRIS player (Spotify, Firefox, Chromium, mpd, etc.)
 - Full transport controls: play/pause/stop/next/previous/seek (when the player supports them)
 - Volume control, shuffle, and repeat mode
@@ -95,7 +97,7 @@ odio-api 0.18+ reads remote controls itself (IR receivers, HDMI-CEC, GPIO button
 ### Power (power backend)
 - Shutdown and reboot buttons
 - **Reboot required** sensor (odio-api 0.18.2+) — on when the system asks for a reboot (e.g. after a kernel upgrade), with the packages behind it
-- A **repair issue** is raised while a reboot is pending; fixing it reboots the machine
+- A **repair issue** is raised while a reboot is pending; fixing it reboots the machine, when the server allows reboot
 
 ### Upgrade (upgrade backend)
 Exposes a server-configured upgrade as a native HA `update` entity, presented as **Firmware**. What gets detected and upgraded (version source, detection schedule, upgrade command) is **entirely configured on the go-odio-api server** — HA just reflects it.
@@ -169,11 +171,13 @@ Required: [go-odio-api](https://github.com/b0bbywan/go-odio-api) running on your
 
 All grouped under one device: **”Odio Remote (hostname)”**.
 
+The entity IDs below are those of an English Home Assistant. HA builds them from the entity names in its own language when the entity is first added (`_connexion` instead of `_connection` in French), and may prefix them with the device's area (`switch.kitchen_odio_remote_[hostname]_mono_output`).
+
 ### Always present
 | Entity | Description |
 |--------|-------------|
 | `media_player.odio_remote_[hostname]` | Main hub — state: `playing` / `paused` / `idle` / `off` (disconnected). Global volume/mute and audio output selection when audio backend enabled. With the MPRIS backend, shows the last started player (title, artist, cover…) and controls its playback; it stays there while paused, unless a remote audio client is playing. |
-| `binary_sensor.odio_remote_[hostname]_connection_status` | SSE stream connected (diagnostic) |
+| `binary_sensor.odio_remote_[hostname]_connection` | SSE stream connected (diagnostic) |
 
 ### Audio backend (PulseAudio / PipeWire)
 | Entity | Description |
@@ -198,13 +202,13 @@ All grouped under one device: **”Odio Remote (hostname)”**.
 ### Bluetooth backend
 | Entity | Description |
 |--------|-------------|
-| `switch.odio_remote_[hostname]_bluetooth_power` | Power the Bluetooth adapter on/off |
+| `switch.odio_remote_[hostname]_bluetooth` | Power the Bluetooth adapter on/off |
 | `switch.odio_remote_[hostname]_bluetooth_scan` | Start/stop discovery of nearby Bluetooth audio devices |
-| `select.odio_remote_[hostname]_bluetooth_pair` | Pair a newly discovered (unpaired) device by selecting it |
-| `switch.odio_remote_[hostname]_bluetooth_device_[address]` | One per paired/bonded device — connect/disconnect (dynamic) |
+| `select.odio_remote_[hostname]_pair_bluetooth_device` | Pair a newly discovered (unpaired) device by selecting it |
+| `switch.odio_remote_[hostname]_[device]` | One per paired/bonded device — connect/disconnect (dynamic) |
 | `button.odio_remote_[hostname]_bluetooth_pairing` | Trigger pairing mode (60s server-side timeout) |
-| `binary_sensor.odio_remote_[hostname]_bluetooth_pairing_active` | Pairing mode currently active (diagnostic) |
-| `sensor.odio_remote_[hostname]_bluetooth_connected_device` | Name of the connected device, empty when none |
+| `binary_sensor.odio_remote_[hostname]_bluetooth_pairing` | Pairing mode currently active (diagnostic) |
+| `sensor.odio_remote_[hostname]_connected_device` | Name of the connected device, `none` when there is none |
 
 ### Input backend
 | Entity | Description |
