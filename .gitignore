@@ -48,3 +48,7 @@ env/
 # OS
 .DS_Store
 Thumbs.db
+
+# Lovelace card build
+custom_components/odio_remote/frontend/
+card/node_modules/

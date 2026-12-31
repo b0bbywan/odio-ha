@@ -9,11 +9,14 @@ from urllib.parse import urlparse
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, DeviceEntry, DeviceInfo
+from homeassistant.helpers.typing import ConfigType
 from pyodio import OdioError, OdioHub, PowerCapabilities, ServerInfo
 
+from .card import async_register_card
 from .const import (
     CONF_API_URL,
     CONF_KEEPALIVE_INTERVAL,
@@ -27,6 +30,8 @@ from .models import StartupData
 from .repairs import async_register_reboot_required_issue
 
 _LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
@@ -106,6 +111,12 @@ def _register_sw_version_sync(hass: HomeAssistant, entry: OdioConfigEntry, hub: 
             dev_reg.async_update_device(device.id, sw_version=current)
 
     entry.async_on_unload(hub.upgrade.on_change(_sync_device_sw_version))
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up what is shared by all config entries."""
+    await async_register_card(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: OdioConfigEntry) -> bool:

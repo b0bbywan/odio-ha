@@ -10,6 +10,7 @@ from custom_components.odio_remote import (
     OdioRemoteRuntimeData,
     _resolve_mac,
     async_remove_config_entry_device,
+    async_setup,
     async_setup_entry,
     async_unload_entry,
 )
@@ -148,6 +149,19 @@ class TestResolveMac:
 
 
 # =============================================================================
+# async_setup
+# =============================================================================
+
+
+@pytest.mark.asyncio
+async def test_async_setup_registers_card():
+    hass = _make_hass()
+    with patch("custom_components.odio_remote.async_register_card", AsyncMock()) as reg:
+        assert await async_setup(hass, {}) is True
+    reg.assert_awaited_once_with(hass)
+
+
+# =============================================================================
 # async_setup_entry — nominal path
 # =============================================================================
 
@@ -159,8 +173,10 @@ class TestAsyncSetupEntry:
         entry = _make_entry(options={CONF_SERVICE_MAPPINGS: {"svc": "media_player.x"}})
         hub = _prepare_hub(make_hub(services=MOCK_SERVICES))
 
-        result, hub_cls, session = await _setup(hass, entry, hub)
+        with patch("custom_components.odio_remote.async_register_card", AsyncMock()) as reg:
+            result, hub_cls, session = await _setup(hass, entry, hub)
 
+        reg.assert_not_awaited()
         assert result is True
         hub_cls.assert_called_once_with(TEST_API_URL, session, keepalive=DEFAULT_KEEPALIVE_INTERVAL)
         hub.connect.assert_awaited_once()

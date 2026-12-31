@@ -4,7 +4,7 @@
   "categories": ["media_entertainment", "computers_network"],
   "codeowners": ["@b0bbywan"],
   "config_flow": true,
-  "dependencies": ["zeroconf"],
+  "dependencies": ["frontend", "http", "zeroconf"],
   "documentation": "https://docs.odio.love/guides/home-assistant/",
   "integration_type": "device",
   "iot_class": "local_push",
