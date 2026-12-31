@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OdioCard } from "../src/odio-card";
+import { cardStyles } from "../src/styles";
 import type { HomeAssistant } from "../src/types";
 
 const state = (entity_id: string, attributes: Record<string, unknown> = {}) => ({
@@ -109,12 +110,12 @@ describe("odio-card", () => {
     expect(card.getGridOptions()).toEqual({ columns: 12, rows: "auto", min_columns: 6 });
   });
 
-  it("renders an empty ha-card", async () => {
+  it("renders an empty ha-card before hass", async () => {
     const card = document.createElement("odio-card") as OdioCard;
     card.setConfig({ type: "custom:odio-card", entity: "media_player.odio_salon" });
     document.body.append(card);
     await card.updateComplete;
-    expect(card.shadowRoot!.querySelector("ha-card")).not.toBeNull();
+    expect(card.shadowRoot!.querySelector("ha-card")!.children).toHaveLength(0);
     card.remove();
   });
 
@@ -122,5 +123,240 @@ describe("odio-card", () => {
     vi.resetModules();
     await expect(import("../src/odio-card")).resolves.toBeDefined();
     expect(window.customCards!.filter((card) => card.type === "odio-card")).toHaveLength(1);
+  });
+});
+
+const RECEIVER = "media_player.odio_salon";
+const BT = "switch.salon_bt";
+const ALL = 1 | 16 | 32 | 16384;
+
+const playing = (extra: Record<string, unknown> = {}, value = "playing") => ({
+  entity_id: RECEIVER,
+  state: value,
+  attributes: {
+    active_player: true,
+    media_title: "Song",
+    media_artist: "Band",
+    app_name: "Spotify",
+    supported_features: ALL,
+    ...extra,
+  },
+});
+
+const salon = (receiver = playing()): HomeAssistant => ({
+  ...makeHass(false),
+  states: { [RECEIVER]: receiver },
+  entities: {
+    [RECEIVER]: { entity_id: RECEIVER, platform: "odio_remote", device_id: "salon" },
+  },
+  devices: { salon: { name: "odio-salon", name_by_user: null } },
+  callService: vi.fn(async () => undefined),
+});
+
+const btEntry = {
+  entity_id: BT,
+  platform: "odio_remote",
+  device_id: "salon",
+  translation_key: "bluetooth_power",
+};
+
+async function mount(hass: HomeAssistant, config: Record<string, unknown> = {}) {
+  const card = document.createElement("odio-card") as OdioCard;
+  card.setConfig({ type: "custom:odio-card", entity: RECEIVER, ...config });
+  card.hass = hass;
+  document.body.append(card);
+  await card.updateComplete;
+  return card;
+}
+
+async function update(card: OdioCard, hass: HomeAssistant) {
+  card.hass = hass;
+  await card.updateComplete;
+}
+
+const $ = (card: OdioCard, selector: string) =>
+  card.shadowRoot!.querySelector<HTMLElement>(selector);
+const text = (card: OdioCard, selector: string) => $(card, selector)?.textContent?.trim();
+const button = (card: OdioCard, label: string) => $(card, `button[aria-label="${label}"]`);
+
+describe("odio-card header and playback", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.useRealTimers();
+  });
+
+  it("names itself from the config, else the device", async () => {
+    expect(text(await mount(salon(), { name: "Kitchen" }), ".name")).toBe("Kitchen");
+    const hass = salon();
+    expect(text(await mount(hass), ".name")).toBe("odio-salon");
+    hass.devices.salon.name_by_user = "Salon";
+    expect(text(await mount(hass), ".name")).toBe("Salon");
+  });
+
+  it("draws the active player", async () => {
+    const card = await mount(salon(playing({ media_duration: 3700, media_position: 65 }, "paused")));
+    expect(text(card, ".status")).toBe("Paused");
+    expect(text(card, ".title")).toBe("Song");
+    expect(text(card, ".artist")).toBe("Band");
+    expect(text(card, ".app")).toBe("Spotify");
+    expect(text(card, ".elapsed")).toBe("1:05");
+    expect(text(card, ".total")).toBe("1:01:40");
+    expect($(card, "img")).toBeNull();
+    expect($(card, ".artwork svg")).not.toBeNull();
+    await update(card, salon(playing({ entity_picture: "/cover?v=1", app_name: "Song" })));
+    expect($(card, "img")!.getAttribute("src")).toBe("/cover?v=1");
+    expect($(card, ".app")).toBeNull();
+    expect($(card, ".progress")).toBeNull();
+  });
+
+  it.each([
+    ["idle", {}, "Nothing playing"],
+    ["off", {}, "Offline"],
+    ["playing", { active_player: false, playing_remote_clients: ["laptop"] }, "laptop"],
+    ["playing", { active_player: undefined }, "Playing"],
+  ])("shows only a status when %s %o", async (value, extra, status) => {
+    const card = await mount(salon(playing(extra, value)));
+    expect(text(card, ".status")).toBe(status);
+    expect($(card, ".playback")).toBeNull();
+    expect(card.shadowRoot!.querySelectorAll("button")).toHaveLength(1);
+  });
+
+  it("warns about a missing entity", async () => {
+    const card = await mount(salon(), { entity: "media_player.gone" });
+    expect(text(card, "hui-warning")).toBe("Entity not found: media_player.gone");
+    expect($(card, "button")).toBeNull();
+  });
+
+  it("opens the more-info dialog", async () => {
+    const card = await mount(salon());
+    const listener = vi.fn();
+    document.body.addEventListener("hass-more-info", listener);
+    button(card, "More information")!.click();
+    document.body.removeEventListener("hass-more-info", listener);
+    const event = listener.mock.calls[0][0] as CustomEvent;
+    expect(event.detail).toEqual({ entityId: RECEIVER });
+    expect(event.bubbles && event.composed).toBe(true);
+  });
+
+  it.each([
+    ["playing", "Previous track", "media_previous_track"],
+    ["playing", "Pause", "media_pause"],
+    ["paused", "Play", "media_play"],
+    ["playing", "Next track", "media_next_track"],
+  ])("controls a %s player: %s", async (value, label, service) => {
+    const hass = salon(playing({}, value));
+    const card = await mount(hass);
+    button(card, label)!.click();
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("media_player", service, {
+      entity_id: RECEIVER,
+    });
+  });
+
+  it.each([
+    ["playing", 16 | 32 | 16384, "Pause"],
+    ["paused", 1 | 32 | 16384, "Previous track"],
+    ["paused", 1 | 16 | 16384, "Next track"],
+    ["paused", 1 | 16 | 32, "Play"],
+  ])("hides an unsupported button (%s, %i)", async (value, supported_features, label) => {
+    const card = await mount(salon(playing({ supported_features }, value)));
+    expect(button(card, label)).toBeNull();
+    expect(card.shadowRoot!.querySelectorAll(".transport button")).toHaveLength(2);
+  });
+
+  it("reflects accent and dark mode", async () => {
+    const card = await mount(salon());
+    expect(card.getAttribute("accent")).toBe("odio");
+    expect(card.hasAttribute("dark")).toBe(false);
+    await update(card, { ...salon(), themes: { darkMode: true } });
+    expect(card.hasAttribute("dark")).toBe(true);
+    card.setConfig({ type: "custom:odio-card", entity: RECEIVER, accent: "theme" });
+    await card.updateComplete;
+    expect(card.getAttribute("accent")).toBe("theme");
+    expect(OdioCard.styles).toContain(cardStyles);
+  });
+
+  it("renders again only for what it shows", async () => {
+    const hass = salon();
+    hass.entities[BT] = btEntry;
+    hass.states[BT] = state(BT);
+    const card = await mount(hass);
+    const render = vi.spyOn(card, "render");
+
+    await update(card, {
+      ...hass,
+      states: { ...hass.states, "sensor.other": state("sensor.other") },
+    });
+    expect(render).not.toHaveBeenCalled();
+
+    const changes: HomeAssistant[] = [
+      { ...hass, states: { ...hass.states, [RECEIVER]: playing() } },
+      { ...hass, states: { ...hass.states, [BT]: state(BT) } },
+      { ...hass, language: "fr" },
+      { ...hass, themes: { darkMode: true } },
+      { ...hass, entities: { ...hass.entities } },
+    ];
+    for (const change of changes) {
+      await update(card, hass);
+      render.mockClear();
+      await update(card, change);
+      expect(render).toHaveBeenCalledOnce();
+    }
+  });
+
+  it("follows a device rename", async () => {
+    const hass = salon();
+    const card = await mount(hass);
+    const devices = { salon: { name: "odio-salon", name_by_user: "Salon" } };
+    await update(card, { ...hass, devices });
+    expect(text(card, ".name")).toBe("Salon");
+  });
+
+  it("picks up siblings registered later", async () => {
+    const hass = salon();
+    const card = await mount(hass);
+    const next = {
+      ...hass,
+      entities: { ...hass.entities, [BT]: btEntry },
+      states: { ...hass.states, [BT]: state(BT) },
+    };
+    await update(card, next);
+    const render = vi.spyOn(card, "render");
+    await update(card, { ...next, states: { ...next.states, [BT]: state(BT) } });
+    expect(render).toHaveBeenCalledOnce();
+  });
+
+  it("advances the progress only while playing and connected", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-01-01T12:00:00Z") });
+    const media = {
+      media_duration: 200,
+      media_position: 10,
+      media_position_updated_at: "2026-01-01T12:00:00Z",
+    };
+    const card = await mount(salon(playing(media)));
+    expect(vi.getTimerCount()).toBe(1);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(text(card, ".elapsed")).toBe("0:13");
+
+    await update(card, salon(playing(media, "paused")));
+    expect(vi.getTimerCount()).toBe(0);
+    await update(card, salon(playing(media)));
+    expect(vi.getTimerCount()).toBe(1);
+
+    card.remove();
+    expect(vi.getTimerCount()).toBe(0);
+    document.body.append(card);
+    await card.updateComplete;
+    expect(vi.getTimerCount()).toBe(1);
+  });
+
+  it("starts no timer when removed before its first render", async () => {
+    vi.useFakeTimers();
+    const card = document.createElement("odio-card") as OdioCard;
+    card.setConfig({ type: "custom:odio-card", entity: RECEIVER });
+    card.hass = salon();
+    document.body.append(card);
+    card.remove();
+    await card.updateComplete;
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
