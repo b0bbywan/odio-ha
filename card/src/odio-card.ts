@@ -3,8 +3,9 @@ import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 import { bluetoothStyles, bluetoothTemplate } from "./bluetooth";
 import { configForm, isOdioReceiver } from "./editor";
 import { icon } from "./icons";
-import { findSiblings, type OdioSiblings } from "./lookup";
+import { findSiblings, type OdioSiblings, usable } from "./lookup";
 import { outputsStyles, outputsTemplate } from "./outputs";
+import { type PowerActions, powerStyles, powerTemplate } from "./power";
 import { playbackStyles, playbackTemplate } from "./playback";
 import { t, tLang } from "./strings";
 import { cardStyles } from "./styles";
@@ -86,15 +87,18 @@ export class OdioCard extends LitElement {
   static properties = {
     hass: { attribute: false },
     _config: { state: true },
+    _confirm: { state: true },
   };
 
   declare hass?: HomeAssistant;
   declare _config?: OdioCardConfig;
+  declare _confirm?: boolean;
 
-  static styles = [cardStyles, layoutStyles, playbackStyles, outputsStyles, bluetoothStyles];
+  static styles = [cardStyles, layoutStyles, playbackStyles, outputsStyles, bluetoothStyles, powerStyles];
 
   private _found?: { entities: HomeAssistant["entities"]; siblings: OdioSiblings };
   private _timer?: ReturnType<typeof setInterval>;
+  private _hadFocus = false;
 
   static getStubConfig(hass: HomeAssistant): OdioCardConfig {
     const receiver = Object.keys(hass.entities).find((id) => isOdioReceiver(hass, id));
@@ -111,6 +115,7 @@ export class OdioCard extends LitElement {
       throw new Error("entity is required");
     }
     this._config = config;
+    this._confirm = false;
   }
 
   getCardSize(): number {
@@ -130,6 +135,7 @@ export class OdioCard extends LitElement {
   disconnectedCallback(): void {
     super.disconnectedCallback();
     this._stopTimer();
+    this._confirm = false;
   }
 
   protected shouldUpdate(changed: PropertyValues): boolean {
@@ -151,9 +157,15 @@ export class OdioCard extends LitElement {
   protected willUpdate(): void {
     this.setAttribute("accent", this._config?.accent ?? "odio");
     this.toggleAttribute("dark", this.hass?.themes.darkMode ?? false);
+    const { hass, _config: config } = this;
+    if (this._confirm && hass && config && !this._power(hass, config.entity)) {
+      this._confirm = false;
+    }
+    this._hadFocus = !!this.shadowRoot?.activeElement?.closest(".confirm");
   }
 
-  protected updated(): void {
+  protected updated(changed: PropertyValues): void {
+    this._moveFocus(changed);
     if (this.isConnected && this._progressing()) {
       this._timer ??= setInterval(() => this.requestUpdate(), 1000);
     } else {
@@ -189,6 +201,7 @@ export class OdioCard extends LitElement {
       ${view.kind === "offline"
         ? nothing
         : [this._outputs(hass, config.entity), this._bluetooth(hass, config.entity)]}
+      ${this._confirm ? this._confirmation(hass, config) : nothing}
     </ha-card>`;
   }
 
@@ -214,15 +227,68 @@ export class OdioCard extends LitElement {
       : nothing;
   }
 
-  private _header(hass: HomeAssistant, config: OdioCardConfig, view: PlaybackView) {
+  // null when there is nothing to confirm
+  private _power(hass: HomeAssistant, receiver: string): PowerActions | null {
+    const { kind } = playbackView(hass, receiver);
+    if (kind === "missing" || kind === "offline") return null;
+    const { powerOff, reboot } = this._siblings(hass, receiver);
+    const actions = {
+      powerOff: usable(hass, powerOff) ? powerOff : undefined,
+      reboot: usable(hass, reboot) ? reboot : undefined,
+    };
+    return actions.powerOff || actions.reboot ? actions : null;
+  }
+
+  private _confirmation(hass: HomeAssistant, config: OdioCardConfig) {
+    return powerTemplate(
+      hass,
+      this._name(hass, config),
+      this._power(hass, config.entity)!,
+      (entity) => {
+        void this.hass?.callService("button", "press", { entity_id: entity });
+        this._confirm = false;
+      },
+      () => (this._confirm = false),
+    );
+  }
+
+  private _moveFocus(changed: PropertyValues): void {
+    const find = (selector: string) => this.shadowRoot?.querySelector<HTMLElement>(selector);
+    const toggled = changed.has("_confirm");
+    if (this._confirm) {
+      // the focused action may have just been removed
+      if (toggled || (this._hadFocus && !this.shadowRoot?.activeElement)) {
+        // never on an action: Enter would confirm it
+        find(".confirm .cancel")?.focus();
+      }
+    } else if (toggled && changed.get("_confirm")) {
+      find(".power")?.focus();
+    }
+  }
+
+  private _name(hass: HomeAssistant, config: OdioCardConfig): string {
     const { deviceId } = this._siblings(hass, config.entity);
     const device = deviceId ? hass.devices[deviceId] : undefined;
-    const name = config.name ?? device?.name_by_user ?? device?.name ?? config.entity;
+    return config.name ?? device?.name_by_user ?? device?.name ?? config.entity;
+  }
+
+  private _header(hass: HomeAssistant, config: OdioCardConfig, view: PlaybackView) {
     return html`<header>
       <div class="heading">
-        <div class="name">${name}</div>
+        <div class="name">${this._name(hass, config)}</div>
         <div class="status secondary">${this._status(hass, view)}</div>
       </div>
+      ${this._power(hass, config.entity)
+        ? html`<button
+            type="button"
+            class="icon-button power"
+            aria-label=${t(hass, "power_menu")}
+            aria-haspopup="dialog"
+            @click=${() => (this._confirm = true)}
+          >
+            ${icon("power")}
+          </button>`
+        : nothing}
       <button
         type="button"
         class="icon-button"

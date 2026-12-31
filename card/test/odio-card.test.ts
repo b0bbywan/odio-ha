@@ -609,3 +609,194 @@ describe("odio-card Bluetooth", () => {
     expect($(card, ".bluetooth")).toBeNull();
   });
 });
+
+describe("odio-card power", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  const OFF = "button.salon_power_off";
+  const REBOOT = "button.salon_reboot";
+
+  const power = (states: Record<string, string> = {}, receiver = playing({}, "idle")) => {
+    const hass = salon(receiver);
+    for (const [id, key] of [
+      [OFF, "power_off"],
+      [REBOOT, "reboot"],
+    ]) {
+      hass.entities[id] = { ...btEntry, entity_id: id, translation_key: key };
+      hass.states[id] = state(id);
+      hass.states[id].state = states[id] ?? "unknown";
+    }
+    return hass;
+  };
+
+  const trigger = (card: OdioCard) => button(card, "Power off or restart");
+  const dialog = (card: OdioCard) => $(card, '[role="alertdialog"]');
+  const choices = (card: OdioCard) => [
+    ...card.shadowRoot!.querySelectorAll<HTMLButtonElement>(".confirm button"),
+  ];
+  const labels = (card: OdioCard) => choices(card).map((choice) => choice.textContent!.trim());
+  const focused = (card: OdioCard) => card.shadowRoot!.activeElement;
+  const press = (card: OdioCard, key: string, shiftKey = false, repeat = false) => {
+    const event = new KeyboardEvent("keydown", {
+      key,
+      shiftKey,
+      repeat,
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    focused(card)!.dispatchEvent(event);
+    return event;
+  };
+
+  async function open(hass: HomeAssistant, config: Record<string, unknown> = {}) {
+    const card = await mount(hass, config);
+    trigger(card)!.click();
+    await card.updateComplete;
+    return card;
+  }
+
+  it("sits before the more-info button", async () => {
+    const card = await mount(power());
+    expect(trigger(card)!.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(trigger(card)!.classList.contains("icon-button")).toBe(true);
+    expect(trigger(card)!.nextElementSibling).toBe(button(card, "More information"));
+    expect(dialog(card)).toBeNull();
+  });
+
+  it.each([
+    ["no power entity", salon()],
+    ["both unusable", power({ [OFF]: "unavailable", [REBOOT]: "unavailable" })],
+    ["receiver off", power({}, playing({}, "off"))],
+    ["receiver unavailable", power({}, playing({}, "unavailable"))],
+  ])("has no power button: %s", async (_, hass) => {
+    const card = await mount(hass);
+    expect(trigger(card)).toBeNull();
+  });
+
+  it("confirms with both actions", async () => {
+    const card = await open(power(), { name: "Kitchen" });
+    const box = dialog(card)!;
+    expect(box.getAttribute("aria-modal")).toBe("true");
+    const byId = (attribute: string) =>
+      card.shadowRoot!.getElementById(box.getAttribute(attribute)!)!.textContent!.trim();
+    expect(byId("aria-labelledby")).toBe("Power off Kitchen?");
+    expect(byId("aria-describedby")).toBe("Home Assistant cannot turn it back on.");
+    expect(labels(card)).toEqual(["Power off", "Restart", "Cancel"]);
+    expect(choices(card)[0].querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("offers only a restart without power off", async () => {
+    const card = await open(power({ [OFF]: "unavailable" }));
+    expect(text(card, ".confirm h2")).toBe("Restart odio-salon?");
+    expect($(card, ".confirm p")).toBeNull();
+    expect(dialog(card)!.hasAttribute("aria-describedby")).toBe(false);
+    expect(labels(card)).toEqual(["Restart", "Cancel"]);
+  });
+
+  it("offers only a power off without restart", async () => {
+    const card = await open(power({ [REBOOT]: "unavailable" }));
+    expect(labels(card)).toEqual(["Power off", "Cancel"]);
+  });
+
+  it.each([
+    ["Cancel", (card: OdioCard) => choices(card)[2].click()],
+    ["Escape", (card: OdioCard) => void press(card, "Escape")],
+  ])("moves focus in, and back on %s", async (_, close) => {
+    const hass = power();
+    const card = await open(hass);
+    expect(focused(card)).toBe(choices(card)[2]);
+    close(card);
+    await card.updateComplete;
+    expect(dialog(card)).toBeNull();
+    expect(focused(card)).toBe(trigger(card));
+    expect(hass.callService).not.toHaveBeenCalled();
+  });
+
+  it("closes when detached", async () => {
+    const card = await open(power());
+    card.remove();
+    document.body.append(card);
+    await card.updateComplete;
+    expect(dialog(card)).toBeNull();
+  });
+
+  it("keeps Tab within its buttons", async () => {
+    const card = await open(power());
+    const [first, second, last] = choices(card);
+    expect(press(card, "Tab").defaultPrevented).toBe(true);
+    expect(focused(card)).toBe(first);
+    press(card, "Tab");
+    expect(focused(card)).toBe(second);
+    press(card, "Tab");
+    expect(focused(card)).toBe(last);
+    press(card, "Tab");
+    press(card, "Tab", true);
+    expect(focused(card)).toBe(last);
+    // a click on the backdrop focuses the dialog itself
+    dialog(card)!.focus();
+    press(card, "Tab", true);
+    expect(focused(card)).toBe(last);
+    dialog(card)!.focus();
+    press(card, "Tab");
+    expect(focused(card)).toBe(first);
+  });
+
+  it.each(["Enter", " "])("ignores a held %j", async (key) => {
+    const card = await open(power());
+    for (const choice of choices(card)) {
+      choice.focus();
+      expect(press(card, key).defaultPrevented).toBe(false);
+      expect(press(card, key, false, true).defaultPrevented).toBe(true);
+    }
+  });
+
+  it.each([
+    [0, OFF],
+    [1, REBOOT],
+  ])("presses the action %i and closes", async (index, entity_id) => {
+    const hass = power();
+    const card = await open(hass);
+    choices(card)[index].click();
+    await card.updateComplete;
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("button", "press", { entity_id });
+    expect(dialog(card)).toBeNull();
+    expect(focused(card)).toBe(trigger(card));
+  });
+
+  const gone = power();
+  delete gone.states[RECEIVER];
+
+  it.each([
+    ["receiver off", power({}, playing({}, "off"))],
+    ["receiver unavailable", power({}, playing({}, "unavailable"))],
+    ["receiver missing", gone],
+    ["power unusable", power({ [OFF]: "unavailable", [REBOOT]: "unavailable" })],
+  ])("closes for good: %s", async (_, next) => {
+    const hass = power();
+    const card = await open(hass);
+    await update(card, { ...next, entities: hass.entities });
+    expect(dialog(card)).toBeNull();
+    await update(card, hass);
+    expect(dialog(card)).toBeNull();
+  });
+
+  it("keeps focus inside when the focused action disappears", async () => {
+    const hass = power();
+    const card = await open(hass);
+    choices(card)[0].focus();
+    await update(card, { ...power({ [OFF]: "unavailable" }), entities: hass.entities });
+    expect(labels(card)).toEqual(["Restart", "Cancel"]);
+    expect(focused(card)).toBe(choices(card)[1]);
+  });
+
+  it("does not take focus back on a later update", async () => {
+    const hass = power();
+    const card = await open(hass);
+    (focused(card) as HTMLElement).blur();
+    await update(card, { ...hass, themes: { darkMode: true } });
+    expect(focused(card)).toBeNull();
+  });
+});
