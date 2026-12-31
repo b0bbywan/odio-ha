@@ -80,3 +80,38 @@ export function progress(
   }
   return { position: Math.min(Math.max(position, 0), media_duration), duration: media_duration };
 }
+
+export interface OutputsView {
+  rows: { name: string; active: boolean }[];
+  volume?: number;
+  muted: boolean;
+  canMute: boolean;
+  canSelect: boolean;
+  // label of the slider shown when no row is active
+  fallback?: string;
+}
+
+export function outputsView(stateObj: HassEntity, volumeLabel: string): OutputsView | null {
+  const { supported_features, source_list, source, volume_level, is_volume_muted } =
+    stateObj.attributes;
+  const features = Number(supported_features ?? 0);
+  if (!(features & VOLUME_SET)) return null;
+  const names = Array.isArray(source_list) ? [...new Set(source_list as string[])] : [];
+  const rows = names.length
+    ? names.map((name) => ({ name, active: name === source }))
+    : [{ name: volumeLabel, active: true }];
+  const volume = typeof volume_level === "number" ? volume_level : undefined;
+  return {
+    rows,
+    volume,
+    muted: is_volume_muted === true,
+    canMute: (features & VOLUME_MUTE) !== 0,
+    canSelect: (features & SELECT_SOURCE) !== 0,
+    fallback:
+      volume === undefined || rows.some((row) => row.active)
+        ? undefined
+        : typeof source === "string" && source
+          ? source
+          : volumeLabel,
+  };
+}

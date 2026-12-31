@@ -1,12 +1,14 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 
 import { configForm, isOdioReceiver } from "./editor";
+import { icon } from "./icons";
 import { findSiblings, type OdioSiblings } from "./lookup";
-import { icon, playbackStyles, playbackTemplate } from "./playback";
+import { outputsStyles, outputsTemplate } from "./outputs";
+import { playbackStyles, playbackTemplate } from "./playback";
 import { t, tLang } from "./strings";
 import { cardStyles } from "./styles";
 import type { HomeAssistant, OdioCardConfig } from "./types";
-import { playbackView, progress, type PlaybackView } from "./view";
+import { outputsView, playbackView, progress, type PlaybackView } from "./view";
 
 const TYPE = "odio-card";
 
@@ -44,18 +46,22 @@ const layoutStyles = css`
   }
 
   button {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .icon-button {
     flex: none;
     width: 44px;
     height: 44px;
-    padding: 0;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 0;
     border-radius: 50%;
-    background: none;
-    color: inherit;
-    cursor: pointer;
   }
 
   button:focus-visible {
@@ -84,7 +90,7 @@ export class OdioCard extends LitElement {
   declare hass?: HomeAssistant;
   declare _config?: OdioCardConfig;
 
-  static styles = [cardStyles, layoutStyles, playbackStyles];
+  static styles = [cardStyles, layoutStyles, playbackStyles, outputsStyles];
 
   private _found?: { entities: HomeAssistant["entities"]; siblings: OdioSiblings };
   private _timer?: ReturnType<typeof setInterval>;
@@ -147,12 +153,22 @@ export class OdioCard extends LitElement {
   }
 
   protected updated(): void {
-    const view = this.hass && this._config && playbackView(this.hass, this._config.entity);
-    if (this.isConnected && view?.kind === "player" && view.playing) {
+    if (this.isConnected && this._progressing()) {
       this._timer ??= setInterval(() => this.requestUpdate(), 1000);
     } else {
       this._stopTimer();
     }
+  }
+
+  private _progressing(): boolean {
+    const { hass, _config: config } = this;
+    if (!hass || !config) return false;
+    const view = playbackView(hass, config.entity);
+    return (
+      view.kind === "player" &&
+      view.playing &&
+      progress(hass.states[config.entity], Date.now()) !== null
+    );
   }
 
   render() {
@@ -169,7 +185,15 @@ export class OdioCard extends LitElement {
             this._call(service),
           )
         : nothing}
+      ${view.kind === "offline" ? nothing : this._outputs(hass, config.entity)}
     </ha-card>`;
+  }
+
+  private _outputs(hass: HomeAssistant, receiver: string) {
+    const view = outputsView(hass.states[receiver], t(hass, "volume"));
+    return view
+      ? outputsTemplate(hass, view, (service, data) => this._call(service, data))
+      : nothing;
   }
 
   private _header(hass: HomeAssistant, config: OdioCardConfig, view: PlaybackView) {
@@ -181,7 +205,12 @@ export class OdioCard extends LitElement {
         <div class="name">${name}</div>
         <div class="status secondary">${this._status(hass, view)}</div>
       </div>
-      <button type="button" aria-label=${t(hass, "more_info")} @click=${this._moreInfo}>
+      <button
+        type="button"
+        class="icon-button"
+        aria-label=${t(hass, "more_info")}
+        @click=${this._moreInfo}
+      >
         ${icon("more")}
       </button>
     </header>`;
@@ -208,8 +237,11 @@ export class OdioCard extends LitElement {
     return this._found.siblings;
   }
 
-  private _call(service: string): void {
-    void this.hass?.callService("media_player", service, { entity_id: this._config?.entity });
+  private _call(service: string, data?: Record<string, unknown>): void {
+    void this.hass?.callService("media_player", service, {
+      entity_id: this._config?.entity,
+      ...data,
+    });
   }
 
   private _moreInfo(): void {

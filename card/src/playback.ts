@@ -1,21 +1,9 @@
-import { css, html, nothing, svg } from "lit";
+import { css, html, nothing } from "lit";
 
+import { icon } from "./icons";
 import { t } from "./strings";
 import type { HomeAssistant } from "./types";
 import type { PlaybackView } from "./view";
-
-// Material Design icon paths
-const PATHS = {
-  note: "M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z",
-  previous: "M6 6h2v12H6zm3.5 6 8.5 6V6z",
-  next: "M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z",
-  play: "M8 5v14l11-7z",
-  pause: "M6 19h4V5H6v14zm8-14v14h4V5h-4z",
-  more: "M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z",
-};
-
-export const icon = (name: keyof typeof PATHS) =>
-  html`<svg viewBox="0 0 24 24" aria-hidden="true">${svg`<path d=${PATHS[name]} />`}</svg>`;
 
 const time = (seconds: number): string => {
   const total = Math.floor(seconds);
@@ -33,7 +21,7 @@ export function playbackTemplate(
   const button = (name: "previous" | "play" | "pause" | "next", service: string, main = false) =>
     html`<button
       type="button"
-      class=${main ? "main" : ""}
+      class=${main ? "icon-button main" : "icon-button"}
       aria-label=${t(hass, name)}
       @click=${() => call(service)}
     >

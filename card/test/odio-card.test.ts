@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { OdioCard } from "../src/odio-card";
 import { cardStyles } from "../src/styles";
+import type { OdioVolumeSlider } from "../src/volume-slider";
 import type { HomeAssistant } from "../src/types";
 
 const state = (entity_id: string, attributes: Record<string, unknown> = {}) => ({
@@ -358,5 +359,168 @@ describe("odio-card header and playback", () => {
     card.remove();
     await card.updateComplete;
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not tick without a progress to advance", async () => {
+    vi.useFakeTimers();
+    await mount(salon(playing()));
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("odio-card outputs and volume", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    vi.useRealTimers();
+  });
+
+  const audio = (extra: Record<string, unknown> = {}, value = "playing") =>
+    playing(
+      {
+        supported_features: 4 | 8 | 2048,
+        source_list: ["HDMI", "Speaker"],
+        source: "Speaker",
+        volume_level: 0.4,
+        is_volume_muted: false,
+        ...extra,
+      },
+      value,
+    );
+
+  const slider = (card: OdioCard) => $(card, "odio-volume-slider") as OdioVolumeSlider | null;
+  const range = (card: OdioCard) => slider(card)!.shadowRoot!.querySelector("input")!;
+  const rows = (card: OdioCard) =>
+    [...card.shadowRoot!.querySelectorAll<HTMLElement>(".output")].map((row) =>
+      row.textContent!.trim(),
+    );
+
+  it.each(["playing", "idle"])("shows one row per output when %s", async (value) => {
+    const card = await mount(salon(audio({}, value)));
+    expect(rows(card)).toEqual(["HDMI", ""]);
+    expect(slider(card)!.label).toBe("Speaker");
+    expect(slider(card)!.value).toBe(0.4);
+  });
+
+  it.each(["off", "unavailable"])("hides the outputs when %s", async (value) => {
+    const card = await mount(salon(audio({}, value)));
+    expect($(card, ".outputs")).toBeNull();
+  });
+
+  it("shows the slider alone without a source list", async () => {
+    const card = await mount(salon(audio({ source_list: undefined, source: undefined })));
+    expect(rows(card)).toEqual([""]);
+    expect(slider(card)!.label).toBe("Volume");
+  });
+
+  it("shows one slider for outputs sharing a name", async () => {
+    const card = await mount(salon(audio({ source_list: ["Speaker", "Speaker", "HDMI"] })));
+    expect(rows(card)).toEqual(["", "HDMI"]);
+    expect(card.shadowRoot!.querySelectorAll("odio-volume-slider")).toHaveLength(1);
+  });
+
+  it("selects an output", async () => {
+    const hass = salon(audio());
+    const card = await mount(hass);
+    $(card, "button.output")!.click();
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("media_player", "select_source", {
+      entity_id: RECEIVER,
+      source: "HDMI",
+    });
+  });
+
+  it("does not offer to select an output when unsupported", async () => {
+    const card = await mount(salon(audio({ supported_features: 4 | 8 })));
+    expect(rows(card)).toEqual(["HDMI", ""]);
+    expect($(card, "button.output")).toBeNull();
+  });
+
+  it("sets the volume", async () => {
+    const hass = salon(audio());
+    const card = await mount(hass);
+    slider(card)!.dispatchEvent(new CustomEvent("volume-change", { detail: { value: 0.7 } }));
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("media_player", "volume_set", {
+      entity_id: RECEIVER,
+      volume_level: 0.7,
+    });
+  });
+
+  it.each([
+    [false, "Mute"],
+    [true, "Unmute"],
+  ])("toggles mute (muted: %s)", async (muted, label) => {
+    const hass = salon(audio({ is_volume_muted: muted }));
+    const card = await mount(hass);
+    button(card, label)!.click();
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("media_player", "volume_mute", {
+      entity_id: RECEIVER,
+      is_volume_muted: !muted,
+    });
+  });
+
+  it("hides mute when unsupported", async () => {
+    const card = await mount(salon(audio({ supported_features: 4 | 2048 })));
+    expect(slider(card)).not.toBeNull();
+    expect($(card, ".mute")).toBeNull();
+  });
+
+  it("keeps a dragged slider in place across ticks and updates", async () => {
+    vi.useFakeTimers({ now: Date.parse("2026-01-01T12:00:00Z") });
+    const media = {
+      media_duration: 200,
+      media_position: 10,
+      media_position_updated_at: "2026-01-01T12:00:00Z",
+    };
+    const card = await mount(salon(audio(media)));
+    const input = range(card);
+    const bar = slider(card)!.shadowRoot!.querySelector<HTMLElement>(".bar")!;
+    bar.getBoundingClientRect = () => ({ left: 0, width: 100 }) as DOMRect;
+    bar.setPointerCapture = () => undefined;
+    bar.dispatchEvent(
+      new PointerEvent("pointerdown", { clientX: 80, pointerId: 1, isPrimary: true, button: 0 }),
+    );
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(text(card, ".elapsed")).toBe("0:11");
+    expect(input.value).toBe("80");
+    await update(card, salon(audio({ ...media, volume_level: 0.2 })));
+    await slider(card)!.updateComplete;
+    expect(range(card)).toBe(input);
+    expect(input.value).toBe("80");
+  });
+
+  it.each([
+    ["Headset", "Headset"],
+    [undefined, "Volume"],
+  ])("keeps volume and mute when the source %s is not listed", async (source, label) => {
+    const hass = salon(audio({ source }));
+    const card = await mount(hass);
+    expect(slider(card)!.label).toBe(label);
+    expect(slider(card)!.value).toBe(0.4);
+    expect(rows(card)).toEqual(["", "HDMI", "Speaker"]);
+    expect(card.shadowRoot!.querySelectorAll("button.output")).toHaveLength(2);
+    button(card, "Mute")!.click();
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("media_player", "volume_mute", {
+      entity_id: RECEIVER,
+      is_volume_muted: true,
+    });
+  });
+
+  it("does not hand a fallback slider over to another source", async () => {
+    const card = await mount(salon(audio({ source: "Headset" })));
+    const first = slider(card);
+    await update(card, salon(audio({ source: "Dock" })));
+    expect(slider(card)).not.toBe(first);
+  });
+
+  it("shows no fallback slider without a volume", async () => {
+    const card = await mount(salon(audio({ source: "Headset", volume_level: undefined })));
+    expect(slider(card)).toBeNull();
+  });
+
+  it("does not hand a slider over to another output", async () => {
+    const card = await mount(salon(audio()));
+    const first = slider(card);
+    await update(card, salon(audio({ source_list: ["HDMI", "Phone"], source: "Phone" })));
+    expect(slider(card)).not.toBe(first);
   });
 });

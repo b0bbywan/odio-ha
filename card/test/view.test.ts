@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { HassEntity, HomeAssistant } from "../src/types";
 import {
   NEXT_TRACK,
+  outputsView,
   PAUSE,
   PLAY,
   playbackView,
@@ -136,5 +137,52 @@ describe("progress", () => {
     [{ media_position: -20 }, 0],
   ])("stays within the track %o", (extra, position) => {
     expect(progress(media("playing", extra), now)).toEqual({ position, duration: 200 });
+  });
+});
+
+describe("outputsView", () => {
+  const outputs = (attributes: Record<string, unknown>) =>
+    outputsView(entity("idle", { supported_features: VOLUME_SET, ...attributes }), "Volume");
+  const list = ["HDMI", "Speaker"];
+
+  it("lists the outputs in order, marking the source", () => {
+    expect(outputs({ source_list: list, source: "Speaker", volume_level: 0.4 })).toEqual({
+      rows: [
+        { name: "HDMI", active: false },
+        { name: "Speaker", active: true },
+      ],
+      volume: 0.4,
+      muted: false,
+      canMute: false,
+      canSelect: false,
+    });
+  });
+
+  it("marks no row for a source outside the list", () => {
+    const view = outputs({ source_list: list, source: "Gone", volume_level: 0.4 })!;
+    expect(view.rows.map((row) => row.active)).toEqual([false, false]);
+    expect(view.volume).toBe(0.4);
+  });
+
+  it("falls back to a single volume row", () => {
+    expect(outputs({})).toEqual({
+      rows: [{ name: "Volume", active: true }],
+      volume: undefined,
+      muted: false,
+      canMute: false,
+      canSelect: false,
+    });
+  });
+
+  it("reads mute", () => {
+    const view = outputs({
+      supported_features: VOLUME_SET | VOLUME_MUTE,
+      is_volume_muted: true,
+    })!;
+    expect([view.muted, view.canMute]).toEqual([true, true]);
+  });
+
+  it("is absent without volume control", () => {
+    expect(outputs({ supported_features: SELECT_SOURCE, source_list: list })).toBeNull();
   });
 });
