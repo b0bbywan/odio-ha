@@ -20,6 +20,27 @@ on:
   workflow_dispatch:
 
 jobs:
+  card:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: card/package-lock.json
+
+    - name: Type check, test and build the card
+      working-directory: card
+      run: |
+        npm ci
+        npm run typecheck
+        npm test
+        npm run build
+
   lint:
     runs-on: ubuntu-latest
     steps:

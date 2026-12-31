@@ -25,3 +25,12 @@ updates:
       actions:
         patterns:
           - "*"
+
+  - package-ecosystem: npm
+    directory: /card
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns:
+          - "*"
