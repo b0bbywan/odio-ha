@@ -1,3 +1,4 @@
+import { tLang } from "./strings";
 import type { HomeAssistant } from "./types";
 
 export function isOdioReceiver(hass: HomeAssistant, entityId: string): boolean {
@@ -8,8 +9,10 @@ export function isOdioReceiver(hass: HomeAssistant, entityId: string): boolean {
   );
 }
 
-export function configForm() {
+export function configForm(language: string) {
   return {
+    computeLabel: (field: { name: string }) =>
+      field.name === "accent" ? tLang(language, "accent") : undefined,
     schema: [
       {
         name: "entity",
@@ -27,8 +30,8 @@ export function configForm() {
           select: {
             mode: "dropdown",
             options: [
-              { value: "odio", label: "Odio" },
-              { value: "theme", label: "Theme" },
+              { value: "odio", label: tLang(language, "accent_odio") },
+              { value: "theme", label: tLang(language, "accent_theme") },
             ],
           },
         },

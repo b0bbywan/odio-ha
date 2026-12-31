@@ -1,6 +1,7 @@
 import { html, LitElement } from "lit";
 
 import { configForm, isOdioReceiver } from "./editor";
+import { tLang } from "./strings";
 import type { HomeAssistant, OdioCardConfig } from "./types";
 
 const TYPE = "odio-card";
@@ -22,7 +23,8 @@ export class OdioCard extends LitElement {
   }
 
   static getConfigForm() {
-    return configForm();
+    // Static, without hass: HA sets <html lang> to the user's language
+    return configForm(document.documentElement.lang);
   }
 
   setConfig(config: OdioCardConfig): void {
@@ -55,7 +57,10 @@ if (!window.customCards.some((card) => card.type === TYPE)) {
   window.customCards.push({
     type: TYPE,
     name: "Odio",
-    description: "Playback, outputs, Bluetooth and power for one Odio",
+    // Read by the picker, after HA has set <html lang>
+    get description() {
+      return tLang(document.documentElement.lang, "card_description");
+    },
     preview: true,
     getEntitySuggestion: (hass, entityId) =>
       isOdioReceiver(hass, entityId) ? { config: cardConfig(entityId) } : null,

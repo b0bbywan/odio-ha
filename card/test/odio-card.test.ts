@@ -83,6 +83,26 @@ describe("odio-card", () => {
     expect(accent.select.options.map((option) => option.value)).toEqual(["odio", "theme"]);
   });
 
+  it.each([
+    ["en", "Accent color", "Theme"],
+    ["fr-CA", "Couleur d'accent", "Thème"],
+  ])("localizes its editor form (%s)", (language, label, theme) => {
+    document.documentElement.lang = language;
+    const { schema, computeLabel } = OdioCard.getConfigForm();
+    // undefined leaves Home Assistant's generic label
+    expect(schema.map((field) => computeLabel(field))).toEqual([undefined, undefined, label]);
+    const accent = schema[2].selector as { select: { options: { label: string }[] } };
+    expect(accent.select.options.map((option) => option.label)).toEqual(["Odio", theme]);
+    document.documentElement.lang = "";
+  });
+
+  it("describes itself in the page language, set after load", () => {
+    expect(entry().description).toBe("Playback, outputs, Bluetooth and power for one Odio");
+    document.documentElement.lang = "fr";
+    expect(entry().description).toBe("Lecture, sorties, Bluetooth et alimentation d'un Odio");
+    document.documentElement.lang = "";
+  });
+
   it("sizes itself", () => {
     const card = new OdioCard();
     expect(card.getCardSize()).toBe(6);
