@@ -394,9 +394,17 @@ describe("odio-card outputs and volume", () => {
       row.textContent!.trim(),
     );
 
-  it.each(["playing", "idle"])("shows one row per output when %s", async (value) => {
+  const toggle = (card: OdioCard) => $(card, ".output-toggle");
+  const expand = async (card: OdioCard) => {
+    toggle(card)!.click();
+    await card.updateComplete;
+  };
+
+  it.each(["playing", "idle"])("shows only the active output when %s", async (value) => {
     const card = await mount(salon(audio({}, value)));
-    expect(rows(card)).toEqual(["HDMI", ""]);
+    expect(rows(card)).toEqual([""]);
+    expect(toggle(card)!.textContent!.trim()).toBe("Change output");
+    expect(toggle(card)!.getAttribute("aria-expanded")).toBe("false");
     expect(slider(card)!.label).toBe("Speaker");
     expect(slider(card)!.value).toBe(0.4);
   });
@@ -414,24 +422,104 @@ describe("odio-card outputs and volume", () => {
 
   it("shows one slider for outputs sharing a name", async () => {
     const card = await mount(salon(audio({ source_list: ["Speaker", "Speaker", "HDMI"] })));
+    await expand(card);
     expect(rows(card)).toEqual(["", "HDMI"]);
     expect(card.shadowRoot!.querySelectorAll("odio-volume-slider")).toHaveLength(1);
   });
 
-  it("selects an output", async () => {
+  it("unfolds and folds the other outputs", async () => {
+    const card = await mount(salon(audio()));
+    const list = () => card.shadowRoot!.getElementById(toggle(card)!.getAttribute("aria-controls")!)!;
+    expect(toggle(card)!.tagName).toBe("BUTTON");
+    expect(toggle(card)!.querySelector("svg")!.getAttribute("aria-hidden")).toBe("true");
+    expect(list().hidden).toBe(true);
+    await expand(card);
+    expect(toggle(card)!.getAttribute("aria-expanded")).toBe("true");
+    expect(list().hidden).toBe(false);
+    expect(list().textContent!.trim()).toBe("HDMI");
+    expect(rows(card)).toEqual(["", "HDMI"]);
+    await expand(card);
+    expect(toggle(card)!.getAttribute("aria-expanded")).toBe("false");
+    expect(rows(card)).toEqual([""]);
+  });
+
+  it("selects an output and folds the list", async () => {
     const hass = salon(audio());
     const card = await mount(hass);
+    await expand(card);
     $(card, "button.output")!.click();
+    await card.updateComplete;
     expect(hass.callService).toHaveBeenCalledExactlyOnceWith("media_player", "select_source", {
       entity_id: RECEIVER,
       source: "HDMI",
     });
+    expect(toggle(card)!.getAttribute("aria-expanded")).toBe("false");
+    expect(rows(card)).toEqual([""]);
   });
 
-  it("does not offer to select an output when unsupported", async () => {
-    const card = await mount(salon(audio({ supported_features: 4 | 8 })));
-    expect(rows(card)).toEqual(["HDMI", ""]);
-    expect($(card, "button.output")).toBeNull();
+  it("moves focus to the toggle after a pick", async () => {
+    const card = await mount(salon(audio()));
+    await expand(card);
+    const row = $(card, "button.output")!;
+    row.focus();
+    expect(card.shadowRoot!.activeElement).toBe(row);
+    row.click();
+    await card.updateComplete;
+    expect(card.shadowRoot!.activeElement).toBe(toggle(card));
+  });
+
+  it("tolerates a toggle gone by the end of a pick", async () => {
+    const card = await mount(salon(audio()));
+    await expand(card);
+    $(card, "button.output")!.click();
+    card.hass = salon(audio({ source_list: ["Speaker"] }));
+    await card.updateComplete;
+    expect(toggle(card)).toBeNull();
+  });
+
+  it.each([
+    ["only one output", { source_list: ["Speaker"] }],
+    ["selection unsupported", { supported_features: 4 | 8 }],
+  ])("has no toggle: %s", async (_, extra) => {
+    const card = await mount(salon(audio(extra)));
+    expect(toggle(card)).toBeNull();
+    expect(rows(card)).toEqual([""]);
+  });
+
+  it("stays unfolded across state updates", async () => {
+    const card = await mount(salon(audio()));
+    await expand(card);
+    await update(card, salon(audio({ volume_level: 0.2 })));
+    expect(rows(card)).toEqual(["", "HDMI"]);
+  });
+
+  it.each([
+    ["offline", audio({}, "off")],
+    ["without volume support", audio({ supported_features: 2048 })],
+    ["missing", { ...audio(), entity_id: "media_player.gone" }],
+  ])("folds again after the receiver was %s", async (kind, hidden) => {
+    const card = await mount(salon(audio()));
+    await expand(card);
+    const hass = salon(hidden);
+    if (kind === "missing") delete hass.states[RECEIVER];
+    await update(card, hass);
+    await update(card, salon(audio()));
+    expect(toggle(card)!.getAttribute("aria-expanded")).toBe("false");
+    expect(rows(card)).toEqual([""]);
+  });
+
+  it("folds when detached", async () => {
+    const card = await mount(salon(audio()));
+    await expand(card);
+    card.remove();
+    document.body.append(card);
+    await card.updateComplete;
+    expect(toggle(card)!.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("labels the toggle in French", async () => {
+    const card = await mount({ ...salon(audio()), language: "fr" });
+    expect(toggle(card)!.textContent!.trim()).toBe("Changer de sortie");
   });
 
   it("sets the volume", async () => {
@@ -496,13 +584,15 @@ describe("odio-card outputs and volume", () => {
     const card = await mount(hass);
     expect(slider(card)!.label).toBe(label);
     expect(slider(card)!.value).toBe(0.4);
-    expect(rows(card)).toEqual(["", "HDMI", "Speaker"]);
-    expect(card.shadowRoot!.querySelectorAll("button.output")).toHaveLength(2);
+    expect(rows(card)).toEqual([""]);
     button(card, "Mute")!.click();
     expect(hass.callService).toHaveBeenCalledExactlyOnceWith("media_player", "volume_mute", {
       entity_id: RECEIVER,
       is_volume_muted: true,
     });
+    await expand(card);
+    expect(rows(card)).toEqual(["", "HDMI", "Speaker"]);
+    expect(card.shadowRoot!.querySelectorAll("button.output")).toHaveLength(2);
   });
 
   it("does not hand a fallback slider over to another source", async () => {
@@ -515,6 +605,8 @@ describe("odio-card outputs and volume", () => {
   it("shows no fallback slider without a volume", async () => {
     const card = await mount(salon(audio({ source: "Headset", volume_level: undefined })));
     expect(slider(card)).toBeNull();
+    await expand(card);
+    expect(rows(card)).toEqual(["HDMI", "Speaker"]);
   });
 
   it("does not hand a slider over to another output", async () => {

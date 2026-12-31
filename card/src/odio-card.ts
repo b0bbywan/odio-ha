@@ -88,11 +88,13 @@ export class OdioCard extends LitElement {
     hass: { attribute: false },
     _config: { state: true },
     _confirm: { state: true },
+    _outputsOpen: { state: true },
   };
 
   declare hass?: HomeAssistant;
   declare _config?: OdioCardConfig;
   declare _confirm?: boolean;
+  declare _outputsOpen?: boolean;
 
   static styles = [cardStyles, layoutStyles, playbackStyles, outputsStyles, bluetoothStyles, powerStyles];
 
@@ -116,6 +118,7 @@ export class OdioCard extends LitElement {
     }
     this._config = config;
     this._confirm = false;
+    this._outputsOpen = false;
   }
 
   getCardSize(): number {
@@ -136,6 +139,7 @@ export class OdioCard extends LitElement {
     super.disconnectedCallback();
     this._stopTimer();
     this._confirm = false;
+    this._outputsOpen = false;
   }
 
   protected shouldUpdate(changed: PropertyValues): boolean {
@@ -160,6 +164,9 @@ export class OdioCard extends LitElement {
     const { hass, _config: config } = this;
     if (this._confirm && hass && config && !this._power(hass, config.entity)) {
       this._confirm = false;
+    }
+    if (this._outputsOpen && hass && config && !this._outputsView(hass, config.entity)) {
+      this._outputsOpen = false;
     }
     this._hadFocus = !!this.shadowRoot?.activeElement?.closest(".confirm");
   }
@@ -205,11 +212,33 @@ export class OdioCard extends LitElement {
     </ha-card>`;
   }
 
+  // null when the outputs block is hidden
+  private _outputsView(hass: HomeAssistant, receiver: string) {
+    const { kind } = playbackView(hass, receiver);
+    if (kind === "missing" || kind === "offline") return null;
+    return outputsView(hass.states[receiver], t(hass, "volume"));
+  }
+
   private _outputs(hass: HomeAssistant, receiver: string) {
-    const view = outputsView(hass.states[receiver], t(hass, "volume"));
+    const view = this._outputsView(hass, receiver);
     return view
-      ? outputsTemplate(hass, view, (service, data) => this._call(service, data))
+      ? outputsTemplate(
+          hass,
+          view,
+          this._outputsOpen ?? false,
+          (open) => this._setOutputsOpen(open),
+          (service, data) => this._call(service, data),
+        )
       : nothing;
+  }
+
+  private _setOutputsOpen(open: boolean): void {
+    this._outputsOpen = open;
+    if (open) return;
+    // a picked row takes the focus with it
+    void this.updateComplete.then(() =>
+      this.shadowRoot?.querySelector<HTMLElement>(".output-toggle")?.focus(),
+    );
   }
 
   private _bluetooth(hass: HomeAssistant, receiver: string) {

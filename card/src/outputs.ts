@@ -11,6 +11,8 @@ import "./volume-slider";
 export function outputsTemplate(
   hass: HomeAssistant,
   view: OutputsView,
+  open: boolean,
+  setOpen: (open: boolean) => void,
   call: (service: string, data: Record<string, unknown>) => void,
 ) {
   const active = (name: string) =>
@@ -33,35 +35,55 @@ export function outputsTemplate(
         : nothing}
     </div>`;
 
-  const inactive = (name: string) => {
-    const content = html`${icon("speaker")}<span>${name}</span>`;
-    return view.canSelect
-      ? html`<button
-          type="button"
-          class="output secondary"
-          @click=${() => call("select_source", { source: name })}
-        >
-          ${content}
-        </button>`
-      : html`<div class="output secondary">${content}</div>`;
-  };
+  const current = view.fallback ?? view.rows.find((row) => row.active)?.name;
+  const others = view.canSelect ? view.rows.filter((row) => !row.active) : [];
 
   // keyed, so a slider holding a value never moves to another output
   return html`<div class="outputs">
-    ${view.fallback === undefined ? nothing : keyed(view.fallback, active(view.fallback))}
-    ${repeat(
-      view.rows,
-      (row) => row.name,
-      (row) => (row.active ? active(row.name) : inactive(row.name)),
-    )}
+    ${current === undefined ? nothing : keyed(current, active(current))}
+    ${others.length
+      ? html`<button
+            type="button"
+            class="output-toggle secondary"
+            aria-expanded=${open ? "true" : "false"}
+            aria-controls="output-list"
+            @click=${() => setOpen(!open)}
+          >
+            <span>${t(hass, "change_output")}</span>${icon("chevron")}
+          </button>
+          <div id="output-list" class="output-list" ?hidden=${!open}>
+            ${open
+              ? repeat(
+                  others,
+                  (row) => row.name,
+                  ({ name }) =>
+                    html`<button
+                      type="button"
+                      class="output secondary"
+                      @click=${() => {
+                        call("select_source", { source: name });
+                        setOpen(false);
+                      }}
+                    >
+                      ${icon("speaker")}<span>${name}</span>
+                    </button>`,
+                )
+              : nothing}
+          </div>`
+      : nothing}
   </div>`;
 }
 
 export const outputsStyles = css`
-  .outputs {
+  .outputs,
+  .output-list {
     display: flex;
     flex-direction: column;
     gap: 4px;
+  }
+
+  .output-list[hidden] {
+    display: none;
   }
 
   .output.active {
@@ -80,6 +102,7 @@ export const outputsStyles = css`
     height: 48px;
   }
 
+  .output-toggle,
   .output:not(.active) {
     display: flex;
     align-items: center;
@@ -90,6 +113,20 @@ export const outputsStyles = css`
     text-align: start;
   }
 
+  .output-toggle {
+    width: 100%;
+  }
+
+  .output-toggle span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .output-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  .output-toggle svg,
   .output:not(.active) svg {
     flex: none;
   }
