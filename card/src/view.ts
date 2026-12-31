@@ -1,3 +1,4 @@
+import { type OdioSiblings, usable } from "./lookup";
 import { t } from "./strings";
 import type { HassEntity, HomeAssistant } from "./types";
 
@@ -114,4 +115,43 @@ export function outputsView(stateObj: HassEntity, volumeLabel: string): OutputsV
           ? source
           : volumeLabel,
   };
+}
+
+export interface BluetoothView {
+  on: boolean;
+  status: string;
+  connect: { entity: string; name: string }[];
+  pairing?: { active: boolean };
+}
+
+function deviceLabel(hass: HomeAssistant, id: string, deviceId?: string): string {
+  const own = text(hass.entities[id]?.name);
+  if (own) return own;
+  const friendly = text(hass.states[id].attributes.friendly_name);
+  if (!friendly) return id;
+  // HA prefixes friendly_name with the Odio's name
+  const device = deviceId ? hass.devices[deviceId] : undefined;
+  const odio = device?.name_by_user ?? device?.name;
+  return odio && friendly.startsWith(`${odio} `) ? friendly.slice(odio.length + 1) : friendly;
+}
+
+export function bluetoothView(hass: HomeAssistant, siblings: OdioSiblings): BluetoothView | null {
+  const { btPower, btConnected, btDevices, pairing, pairingActive } = siblings;
+  if (!usable(hass, btPower)) return null;
+  const value = (id?: string) => (usable(hass, id) ? hass.states[id!].state : undefined);
+  const on = value(btPower) === "on";
+  const active = value(pairingActive) === "on";
+  const connected = value(btConnected);
+  const status = !on
+    ? t(hass, "bt_off")
+    : active
+      ? t(hass, "bt_visible")
+      : connected && connected !== "none" && connected !== "unknown"
+        ? t(hass, "bt_connected", { name: connected })
+        : t(hass, "bt_idle");
+  const connect = (on ? btDevices : [])
+    .filter((id) => value(id) === "off")
+    .map((id) => ({ entity: id, name: deviceLabel(hass, id, siblings.deviceId) }))
+    .sort((a, b) => a.name.localeCompare(b.name, hass.language));
+  return { on, status, connect, pairing: usable(hass, pairing) ? { active } : undefined };
 }

@@ -9,6 +9,7 @@ export interface EntityRegistryDisplayEntry {
   device_id?: string;
   platform: string;
   translation_key?: string;
+  name?: string;
   hidden?: boolean;
 }
 

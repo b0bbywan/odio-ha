@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing, type PropertyValues } from "lit";
 
+import { bluetoothStyles, bluetoothTemplate } from "./bluetooth";
 import { configForm, isOdioReceiver } from "./editor";
 import { icon } from "./icons";
 import { findSiblings, type OdioSiblings } from "./lookup";
@@ -8,7 +9,7 @@ import { playbackStyles, playbackTemplate } from "./playback";
 import { t, tLang } from "./strings";
 import { cardStyles } from "./styles";
 import type { HomeAssistant, OdioCardConfig } from "./types";
-import { outputsView, playbackView, progress, type PlaybackView } from "./view";
+import { bluetoothView, outputsView, playbackView, progress, type PlaybackView } from "./view";
 
 const TYPE = "odio-card";
 
@@ -90,7 +91,7 @@ export class OdioCard extends LitElement {
   declare hass?: HomeAssistant;
   declare _config?: OdioCardConfig;
 
-  static styles = [cardStyles, layoutStyles, playbackStyles, outputsStyles];
+  static styles = [cardStyles, layoutStyles, playbackStyles, outputsStyles, bluetoothStyles];
 
   private _found?: { entities: HomeAssistant["entities"]; siblings: OdioSiblings };
   private _timer?: ReturnType<typeof setInterval>;
@@ -185,7 +186,9 @@ export class OdioCard extends LitElement {
             this._call(service),
           )
         : nothing}
-      ${view.kind === "offline" ? nothing : this._outputs(hass, config.entity)}
+      ${view.kind === "offline"
+        ? nothing
+        : [this._outputs(hass, config.entity), this._bluetooth(hass, config.entity)]}
     </ha-card>`;
   }
 
@@ -193,6 +196,21 @@ export class OdioCard extends LitElement {
     const view = outputsView(hass.states[receiver], t(hass, "volume"));
     return view
       ? outputsTemplate(hass, view, (service, data) => this._call(service, data))
+      : nothing;
+  }
+
+  private _bluetooth(hass: HomeAssistant, receiver: string) {
+    const siblings = this._siblings(hass, receiver);
+    const view = bluetoothView(hass, siblings);
+    return view
+      ? bluetoothTemplate(
+          hass,
+          view,
+          siblings.btPower!,
+          siblings.pairing,
+          (domain, service, entity) =>
+            void this.hass?.callService(domain, service, { entity_id: entity }),
+        )
       : nothing;
   }
 

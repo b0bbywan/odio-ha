@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { HassEntity, HomeAssistant } from "../src/types";
 import {
+  bluetoothView,
   NEXT_TRACK,
   outputsView,
   PAUSE,
@@ -184,5 +185,153 @@ describe("outputsView", () => {
 
   it("is absent without volume control", () => {
     expect(outputs({ supported_features: SELECT_SOURCE, source_list: list })).toBeNull();
+  });
+});
+
+describe("bluetoothView", () => {
+  const siblings = {
+    receiver: RECEIVER,
+    btPower: "switch.bt",
+    btConnected: "sensor.bt",
+    pairing: "button.pair",
+    pairingActive: "binary_sensor.pair",
+    btDevices: ["switch.a", "switch.b", "switch.c", "switch.d"],
+  };
+
+  const bt = (states: Record<string, string> = {}, language = "en") => {
+    const all: Record<string, string> = {
+      "switch.bt": "on",
+      "sensor.bt": "none",
+      "button.pair": "unknown",
+      "binary_sensor.pair": "off",
+      ...states,
+    };
+    return bluetoothView(
+      {
+        language,
+        entities: {},
+        devices: {},
+        states: Object.fromEntries(
+          Object.entries(all).map(([id, state]) => [id, { entity_id: id, state, attributes: {} }]),
+        ),
+      } as unknown as HomeAssistant,
+      siblings,
+    );
+  };
+
+  it.each([
+    [{ "switch.bt": "off", "binary_sensor.pair": "on", "sensor.bt": "Phone" }, "Off"],
+    [{ "binary_sensor.pair": "on", "sensor.bt": "Phone" }, "Visible"],
+    [{ "sensor.bt": "Phone" }, "Connected to Phone"],
+    [{}, "Nothing connected"],
+    [{ "sensor.bt": "unknown" }, "Nothing connected"],
+    [{ "sensor.bt": "unavailable" }, "Nothing connected"],
+  ])("describes %o", (states, status) => {
+    expect(bt(states)!.status).toBe(status);
+  });
+
+  it("treats an absent sensor as nothing connected", () => {
+    const hass = {
+      language: "en",
+      entities: {},
+      devices: {},
+      states: { "switch.bt": { entity_id: "switch.bt", state: "on", attributes: {} } },
+    } as unknown as HomeAssistant;
+    expect(bluetoothView(hass, { receiver: RECEIVER, btPower: "switch.bt", btDevices: [] })).toEqual({
+      on: true,
+      status: "Nothing connected",
+      connect: [],
+      pairing: undefined,
+    });
+  });
+
+  it("is absent without a usable power switch", () => {
+    expect(bt({ "switch.bt": "unavailable" })).toBeNull();
+    const hass = { language: "en", states: {} } as unknown as HomeAssistant;
+    expect(bluetoothView(hass, { receiver: RECEIVER, btDevices: [] })).toBeNull();
+  });
+
+  it("offers the disconnected devices, sorted by display name", () => {
+    const hass = {
+      language: "en",
+      entities: {},
+      devices: {},
+      states: Object.fromEntries(
+        [
+          ["switch.bt", "on"],
+          ["switch.a", "off", "Zed"],
+          ["switch.b", "on", "Connected"],
+          ["switch.c", "off", "Amp"],
+          ["switch.d", "unavailable", "Gone"],
+          ["switch.e", "off"],
+        ].map(([id, state, friendly_name]) => [
+          id!,
+          { entity_id: id, state, attributes: { friendly_name } },
+        ]),
+      ),
+    } as unknown as HomeAssistant;
+    const btDevices = [...siblings.btDevices, "switch.e", "switch.missing"];
+    expect(bluetoothView(hass, { ...siblings, btDevices })!.connect).toEqual([
+      { entity: "switch.c", name: "Amp" },
+      { entity: "switch.e", name: "switch.e" },
+      { entity: "switch.a", name: "Zed" },
+    ]);
+  });
+
+  it.each([
+    [{ name_by_user: null, name: "odio-salon" }, undefined, "odio-salon Phone", "Phone"],
+    [{ name_by_user: "Salon", name: "odio-salon" }, undefined, "Salon Phone", "Phone"],
+    [{ name_by_user: "Salon", name: "odio-salon" }, "", "odio-salon Phone", "odio-salon Phone"],
+    [{ name_by_user: null, name: "odio-salon" }, "Mine", "odio-salon Phone", "Mine"],
+    [{ name_by_user: null, name: "odio" }, undefined, "odio-salon Phone", "odio-salon Phone"],
+    [{ name_by_user: null, name: null }, undefined, "null Phone", "null Phone"],
+    [undefined, undefined, undefined, "switch.a"],
+  ])("labels a device (%o, %s, %s)", (device, name, friendly_name, label) => {
+    const hass = {
+      language: "en",
+      entities: { "switch.a": { entity_id: "switch.a", platform: "odio_remote", name } },
+      devices: device ? { salon: device } : {},
+      states: {
+        "switch.bt": { entity_id: "switch.bt", state: "on", attributes: {} },
+        "switch.a": { entity_id: "switch.a", state: "off", attributes: { friendly_name } },
+      },
+    } as unknown as HomeAssistant;
+    const found = { ...siblings, deviceId: "salon", btDevices: ["switch.a"] };
+    expect(bluetoothView(hass, found)!.connect).toEqual([{ entity: "switch.a", name: label }]);
+  });
+
+  it("sorts by the final label", () => {
+    const hass = {
+      language: "en",
+      entities: { "switch.b": { entity_id: "switch.b", platform: "odio_remote", name: "Amp" } },
+      devices: { salon: { name: "odio", name_by_user: null } },
+      states: Object.fromEntries(
+        [
+          ["switch.bt", "on"],
+          ["switch.a", "off", "odio Zed"],
+          ["switch.b", "off", "odio Zzz"],
+          ["switch.c", "off", "Mid"],
+        ].map(([id, state, friendly_name]) => [
+          id!,
+          { entity_id: id, state, attributes: { friendly_name } },
+        ]),
+      ),
+    } as unknown as HomeAssistant;
+    const found = { ...siblings, deviceId: "salon" };
+    expect(bluetoothView(hass, found)!.connect.map((device) => device.name)).toEqual([
+      "Amp",
+      "Mid",
+      "Zed",
+    ]);
+  });
+
+  it("offers no device while off", () => {
+    expect(bt({ "switch.bt": "off", "switch.a": "off" })!.connect).toEqual([]);
+  });
+
+  it("follows the pairing entities", () => {
+    expect(bt()!.pairing).toEqual({ active: false });
+    expect(bt({ "binary_sensor.pair": "on" })!.pairing).toEqual({ active: true });
+    expect(bt({ "button.pair": "unavailable" })!.pairing).toBeUndefined();
   });
 });

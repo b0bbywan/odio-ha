@@ -524,3 +524,88 @@ describe("odio-card outputs and volume", () => {
     expect(slider(card)).not.toBe(first);
   });
 });
+
+describe("odio-card Bluetooth", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+  });
+
+  const PHONE = "switch.salon_phone";
+  const PAIR = "button.salon_pair";
+  const ACTIVE = "binary_sensor.salon_pairing";
+
+  const bluetooth = (states: Record<string, string> = {}, receiver = playing({}, "idle")) => {
+    const hass = salon(receiver);
+    const add = (id: string, key: string, value: string, friendly_name?: string) => {
+      hass.entities[id] = { ...btEntry, entity_id: id, translation_key: key };
+      hass.states[id] = { entity_id: id, state: states[id] ?? value, attributes: { friendly_name } };
+    };
+    add(BT, "bluetooth_power", "on");
+    add(PHONE, "bluetooth_device", "off", "Phone");
+    add(PAIR, "bluetooth_pairing", "unknown");
+    add(ACTIVE, "bluetooth_pairing_active", "off");
+    return hass;
+  };
+
+  const toggle = (card: OdioCard) => $(card, 'button[role="switch"]')!;
+  const actions = (card: OdioCard) => [
+    ...card.shadowRoot!.querySelectorAll<HTMLButtonElement>(".bt-actions button"),
+  ];
+
+  it.each([
+    ["on", "true", "turn_off"],
+    ["off", "false", "turn_on"],
+  ])("toggles Bluetooth when %s", async (value, checked, service) => {
+    const hass = bluetooth({ [BT]: value });
+    const card = await mount(hass);
+    expect(toggle(card).getAttribute("aria-checked")).toBe(checked);
+    expect(toggle(card).getAttribute("aria-label")).toBe("Bluetooth");
+    toggle(card).click();
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("switch", service, { entity_id: BT });
+  });
+
+  it("shows no action while off", async () => {
+    const card = await mount(bluetooth({ [BT]: "off" }));
+    expect(text(card, ".bt-status")).toBe("Off");
+    expect($(card, ".bt-actions")).toBeNull();
+  });
+
+  it("connects a device", async () => {
+    const hass = bluetooth();
+    const card = await mount(hass);
+    expect(actions(card)[0].textContent!.trim()).toBe("Connect Phone");
+    actions(card)[0].click();
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("switch", "turn_on", {
+      entity_id: PHONE,
+    });
+  });
+
+  it.each([
+    ["off", "false"],
+    ["on", "true"],
+  ])("makes itself visible (pairing %s)", async (value, pressed) => {
+    const hass = bluetooth({ [ACTIVE]: value });
+    const card = await mount(hass);
+    const visible = actions(card)[1];
+    expect(visible.textContent!.trim()).toBe("Make visible");
+    expect(visible.getAttribute("aria-pressed")).toBe(pressed);
+    visible.click();
+    expect(hass.callService).toHaveBeenCalledExactlyOnceWith("button", "press", {
+      entity_id: PAIR,
+    });
+  });
+
+  it("omits an unusable pairing button", async () => {
+    const card = await mount(bluetooth({ [PAIR]: "unavailable" }));
+    expect(actions(card)).toHaveLength(1);
+  });
+
+  it.each([
+    ["unusable power", bluetooth({ [BT]: "unavailable" })],
+    ["offline receiver", bluetooth({}, playing({}, "off"))],
+    ["no power switch", salon()],
+  ])("hides the block: %s", async (_, hass) => {
+    const card = await mount(hass);
+    expect($(card, ".bluetooth")).toBeNull();
+  });
+});
