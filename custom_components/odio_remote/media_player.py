@@ -419,11 +419,15 @@ class OdioReceiverMediaPlayer(PlayerControlMixin, OdioEntity, MediaPlayerEntity)
         """Return extra state attributes."""
         attrs: dict[str, Any] = {
             "backends": asdict(self._backends),
+            "active_player": self._player() is not None,
         }
         if self._backends.pulseaudio:
             clients = list(self._hub.audio.clients.values())
             attrs["active_clients"] = len(clients)
             attrs["playing_clients"] = len([c for c in clients if not c.corked])
+            attrs["playing_remote_clients"] = sorted(
+                c.name for c in clients if not c.corked and _is_remote_client(self._ctx, c.state)
+            )
         return attrs
 
     @property

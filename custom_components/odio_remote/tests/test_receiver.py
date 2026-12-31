@@ -267,3 +267,36 @@ class TestReceiverActivePlayer:
         await receiver.async_set_volume_level(0.5)
         hub.client.set_master_volume.assert_awaited_once_with(0.5)
         hub.client.player_set_volume.assert_not_awaited()
+
+    async def test_active_player_attr_true_while_playing(self):
+        receiver, _ = await self._make(SPOTIFY)
+        assert receiver.extra_state_attributes["active_player"] is True
+
+    async def test_active_player_attr_false_without_player(self):
+        receiver, _ = await self._make(MPD)
+        assert receiver.extra_state_attributes["active_player"] is False
+
+    async def test_active_player_attr_false_when_paused_under_remote_client(self):
+        receiver, hub = await self._make(SPOTIFY, clients=[REMOTE_CLIENT])
+        self._set_status(hub, SPOTIFY, "Paused")
+        assert receiver.extra_state_attributes["active_player"] is False
+
+    async def test_active_player_attr_true_when_paused_alone(self):
+        receiver, hub = await self._make(SPOTIFY)
+        self._set_status(hub, SPOTIFY, "Paused")
+        assert receiver.extra_state_attributes["active_player"] is True
+
+    async def test_playing_remote_clients_lists_uncorked_remote_only(self):
+        other = {"name": "Tunnel for you@desk", "host": "desk", "corked": False}
+        corked = {"name": "Tunnel for x@nas", "host": "nas", "corked": True}
+        receiver, _ = await self._make(clients=[other, LOCAL_CLIENT, corked, REMOTE_CLIENT])
+        assert receiver.extra_state_attributes["playing_remote_clients"] == [
+            "Tunnel for me@laptop",
+            "Tunnel for you@desk",
+        ]
+
+    async def test_playing_remote_clients_absent_without_pulseaudio(self):
+        receiver, _ = await self._make(SPOTIFY, backends=Backends(mpris=True))
+        attrs = receiver.extra_state_attributes
+        assert "playing_remote_clients" not in attrs
+        assert attrs["active_player"] is True
